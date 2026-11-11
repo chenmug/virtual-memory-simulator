@@ -6,6 +6,8 @@ The project focuses on low-level systems programming, explicit memory representa
 
 **Status:** In Development
 
+**Current Progress:** Physical Memory Manager implemented, including frame allocation, deallocation, memory access, and unit tests.
+
 ## Project Overview
 
 This project aims to simulate a virtual memory subsystem, including the translation of virtual addresses into physical addresses and the management of simulated physical memory.
@@ -14,13 +16,21 @@ The simulator models the main stages of a virtual memory translation pipeline, i
 
 The implementation emphasizes understanding and applying low-level programming concepts in C, including bit-level data representation, pointers, dynamic memory allocation, memory ownership, and modular system design.
 
+## Features & Development Status
+
+## Implemented Features
+
+- **Physical Memory Management** – Simulated physical memory with frame allocation, deallocation, and bitmap-based frame tracking.
+- **Controlled Memory Access** – Access to allocated physical frames using frame indices and offsets.
+- **Unit Testing** – Unit tests implemented using the Unity testing framework.
+- **Runtime Safety Checks** – Support for AddressSanitizer and UndefinedBehaviorSanitizer.
+
 ## Planned Features
 
 - **Virtual Address Translation** – Virtual address decomposition, VPN and offset extraction, and physical address reconstruction.
 - **Hierarchical Page Tables** – Multi-level page table structures for mapping virtual pages to physical frames.
 - **Page Table Entry Encoding** – Explicit bit-level representation of page table entries using bitwise operations and masks.
-- **Physical Memory Management** – Simulated physical memory, frame allocation, deallocation, and usage tracking.
-- **Translation Lookaside Buffer (TLB)** – Configurable translation cache with hit/miss tracking and configurable replacement policies.
+- **Translation Lookaside Buffer (TLB)** – Translation cache with hit/miss tracking and configurable replacement policies.
 - **Page Fault Handling** – Demand paging and simulated loading of non-resident pages.
 - **Memory Protection** – Read, write, and execute permission checks.
 - **Multiple Address Spaces** – Isolated virtual address spaces with independent page tables.
@@ -33,17 +43,60 @@ The implementation emphasizes understanding and applying low-level programming c
 
 The simulator is designed as a set of independent components with clearly defined responsibilities.
 
-| Component | Responsibility |
-|---|---|
-| Address Translation Engine | Coordinates virtual-to-physical address translation. |
-| Page Table Manager | Creates, manages, and traverses hierarchical page tables. |
-| Physical Memory Manager | Manages simulated physical memory and physical frame allocation. |
-| TLB | Caches recent virtual-to-physical address translations. |
-| Page Fault Handler | Handles non-resident pages, demand paging, and page loading operations. |
-| Memory Access Validation | Validates access permissions and detects protection violations. |
-| Page Replacement Manager | Implements page replacement policies such as FIFO and LRU. |
-| Backing Store | Simulates persistent storage for non-resident pages. |
-| Terminal Interface | Provides runtime visualization, memory inspection, and interaction with the simulator. |
+| Component | Responsibility | Status |
+|---|---|---|
+| Address Translation Engine | Coordinates virtual-to-physical address translation. | Planned |
+| Page Table Manager | Creates, manages, and traverses hierarchical page tables. | Planned |
+| Physical Memory Manager | Manages simulated physical memory and physical frame allocation. | Implemented |
+| TLB | Caches recent virtual-to-physical address translations. | Planned |
+| Page Fault Handler | Handles non-resident pages, demand paging, and page loading operations. | Planned |
+| Memory Access Validation | Validates access permissions and detects protection violations. | Planned |
+| Page Replacement Manager | Implements page replacement policies such as FIFO and LRU. | Planned |
+| Backing Store | Simulates persistent storage for non-resident pages. | Planned |
+| Terminal Interface | Provides runtime visualization, memory inspection, and interaction with the simulator. | Planned |
+
+## Build & Test
+
+### Prerequisites
+
+- GCC with C11 support
+- GNU Make
+- Git
+
+### Clone the Repository
+
+Clone the repository with its Unity submodule:
+
+```bash
+git clone --recurse-submodules https://github.com/chenmug/virtual-memory-simulator.git
+cd virtual-memory-simulator
+```
+
+### Testing
+
+Unit tests are implemented using the Unity testing framework.
+
+The project supports AddressSanitizer and UndefinedBehaviorSanitizer to help detect memory safety issues and undefined behavior during runtime.
+
+### Build and Run Tests
+
+Run the unit tests:
+
+```bash
+make test
+```
+
+Run tests with AddressSanitizer and UndefinedBehaviorSanitizer:
+
+```bash
+make sanitize
+```
+
+Remove generated build files:
+
+```bash
+make clean
+```
 
 ## Technical Stack
 
@@ -71,26 +124,23 @@ This is a standalone software simulation of a virtual memory management subsyste
 
 The simulator models virtual address translation, hierarchical page tables, and physical memory using data structures allocated within a regular user-space process. It does not modify the host operating system's page tables or directly interact with physical hardware.
 
-The initial implementation will use a configurable virtual memory model, with support for hierarchical page tables and simulated physical memory.
+The initial implementation uses a 32-bit virtual address model, 4KB pages, a two-level page table structure, and 1MB of simulated physical memory. The initial architecture provides a foundation for future extensions and additional memory configurations.
+
 
 ## Development Roadmap
 
-1. Virtual address decomposition and reconstruction.
-2. Simulated physical memory and frame allocator.
-3. Hierarchical page table implementation.
-4. Page Table Entry (PTE) bit-level encoding and decoding.
-5. TLB implementation and lookup operations.
-6. Virtual-to-physical address translation pipeline.
-7. Memory access validation and permission checks.
-8. Page fault handling and demand paging.
-9. Multiple address spaces and process isolation.
-10. Memory protection and access violation handling.
-11. FIFO and LRU page replacement algorithms.
-12. Backing store and page loading.
-13. TLB invalidation and address-space switching.
-14. Unit tests, integration tests, and memory safety validation.
-15. Interactive terminal dashboard and memory inspector.
-16. Performance measurement and workload analysis.
+## Development Roadmap
+
+1. **Physical Memory Manager** - Implemented.
+2. Virtual Address Decomposition.
+3. Hierarchical Page Tables and PTE Encoding.
+4. Address Translation and TLB.
+5. Memory Access Validation and Protection.
+6. Page Fault Handling and Demand Paging.
+7. Multiple Address Spaces.
+8. Page Replacement Algorithms (FIFO and LRU).
+9. Backing Store and Page Loading.
+10. Testing, Performance Analysis, and Interactive Terminal Interface.
 
 ## Learning Objectives
 
