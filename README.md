@@ -6,7 +6,7 @@ The project focuses on low-level systems programming, explicit memory representa
 
 **Status:** In Development
 
-**Current Progress:** Physical Memory Manager implemented, including frame allocation, deallocation, memory access, and unit tests.
+**Current Progress:** Physical Memory Manager and Virtual Address Decoder implemented, with independent unit test suites.
 
 ## Project Overview
 
@@ -18,18 +18,19 @@ The implementation emphasizes understanding and applying low-level programming c
 
 ## Features & Development Status
 
-## Implemented Features
+### Implemented Features
 
 - **Physical Memory Management** – Simulated physical memory with frame allocation, deallocation, and bitmap-based frame tracking.
 - **Controlled Memory Access** – Access to allocated physical frames using frame indices and offsets.
-- **Unit Testing** – Unit tests implemented using the Unity testing framework.
+- **Virtual Address Decomposition** – Splitting 32-bit virtual addresses into page directory index, page table index, and page offset.
+- **Unit Testing** – Independent unit test suites implemented using the Unity testing framework.
 - **Runtime Safety Checks** – Support for AddressSanitizer and UndefinedBehaviorSanitizer.
 
-## Planned Features
+### Planned Features
 
-- **Virtual Address Translation** – Virtual address decomposition, VPN and offset extraction, and physical address reconstruction.
 - **Hierarchical Page Tables** – Multi-level page table structures for mapping virtual pages to physical frames.
 - **Page Table Entry Encoding** – Explicit bit-level representation of page table entries using bitwise operations and masks.
+- **Address Translation** – Virtual-to-physical address translation using hierarchical page tables.
 - **Translation Lookaside Buffer (TLB)** – Translation cache with hit/miss tracking and configurable replacement policies.
 - **Page Fault Handling** – Demand paging and simulated loading of non-resident pages.
 - **Memory Protection** – Read, write, and execute permission checks.
@@ -45,6 +46,7 @@ The simulator is designed as a set of independent components with clearly define
 
 | Component | Responsibility | Status |
 |---|---|---|
+| Virtual Address Decoder | Decomposes virtual addresses into page directory index, page table index, and page offset. | Implemented |
 | Address Translation Engine | Coordinates virtual-to-physical address translation. | Planned |
 | Page Table Manager | Creates, manages, and traverses hierarchical page tables. | Planned |
 | Physical Memory Manager | Manages simulated physical memory and physical frame allocation. | Implemented |
@@ -52,7 +54,7 @@ The simulator is designed as a set of independent components with clearly define
 | Page Fault Handler | Handles non-resident pages, demand paging, and page loading operations. | Planned |
 | Memory Access Validation | Validates access permissions and detects protection violations. | Planned |
 | Page Replacement Manager | Implements page replacement policies such as FIFO and LRU. | Planned |
-| Backing Store | Simulates persistent storage for non-resident pages. | Planned |
+| Backing Store | Simulates storage for non-resident pages. | Planned |
 | Terminal Interface | Provides runtime visualization, memory inspection, and interaction with the simulator. | Planned |
 
 ## Build & Test
@@ -72,21 +74,17 @@ git clone --recurse-submodules https://github.com/chenmug/virtual-memory-simulat
 cd virtual-memory-simulator
 ```
 
-### Testing
-
-Unit tests are implemented using the Unity testing framework.
-
-The project supports AddressSanitizer and UndefinedBehaviorSanitizer to help detect memory safety issues and undefined behavior during runtime.
-
 ### Build and Run Tests
 
-Run the unit tests:
+Unit tests are implemented using the Unity testing framework. Each module has an independent test executable, and all test suites can be built and executed through a single Make command.
+
+Run all unit tests:
 
 ```bash
 make test
 ```
 
-Run tests with AddressSanitizer and UndefinedBehaviorSanitizer:
+Run all tests with AddressSanitizer and UndefinedBehaviorSanitizer:
 
 ```bash
 make sanitize
@@ -104,8 +102,8 @@ make clean
 - **Platform:** Linux
 - **Build System:** GNU Make
 - **Debugging:** GDB
-- **Testing:** Unit and integration tests
-- **Memory Analysis:** AddressSanitizer and Valgrind
+- **Testing:** Unity testing framework
+- **Memory Analysis:** AddressSanitizer, UndefinedBehaviorSanitizer, and Valgrind
 
 ## Design Principles
 
@@ -124,15 +122,19 @@ This is a standalone software simulation of a virtual memory management subsyste
 
 The simulator models virtual address translation, hierarchical page tables, and physical memory using data structures allocated within a regular user-space process. It does not modify the host operating system's page tables or directly interact with physical hardware.
 
-The initial implementation uses a 32-bit virtual address model, 4KB pages, a two-level page table structure, and 1MB of simulated physical memory. The initial architecture provides a foundation for future extensions and additional memory configurations.
+The initial implementation uses:
 
+- A 32-bit virtual address model.
+- 4KB pages.
+- A two-level page table structure, with 10 bits for each page table index and 12 bits for the page offset.
+- 1MB of simulated physical memory, divided into 256 frames of 4KB each.
+
+The initial architecture provides a foundation for future extensions and additional memory configurations.
 
 ## Development Roadmap
 
-## Development Roadmap
-
-1. **Physical Memory Manager** - Implemented.
-2. Virtual Address Decomposition.
+1. **Physical Memory Manager** – Implemented.
+2. **Virtual Address Decomposition** – Implemented.
 3. Hierarchical Page Tables and PTE Encoding.
 4. Address Translation and TLB.
 5. Memory Access Validation and Protection.
@@ -150,7 +152,7 @@ This project aims to provide hands-on experience with:
 - Computer architecture and MMU fundamentals.
 - Virtual memory and address translation mechanisms.
 - Bitwise operations and binary data representation.
-- Pointers, dynammic memory allocation, and memory ownership.
+- Pointers, dynamic memory allocation, and memory ownership.
 - Data structure design and implementation.
 - Operating system memory management concepts.
 - Algorithm implementation and performance evaluation.
