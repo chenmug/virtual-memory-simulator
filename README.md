@@ -6,7 +6,7 @@ The project focuses on low-level systems programming, explicit memory representa
 
 **Status:** In Development
 
-Current Progress: Physical Memory Manager, Virtual Address Decoder, and Page Table Entry modules implemented, each with an independent unit test suite.
+**Current Progress:** Physical Memory Manager, Virtual Address Decoder, and Page Table Entry modules implemented, each with an independent unit test suite.
 
 ## Project Overview
 
@@ -30,11 +30,13 @@ The implementation emphasizes understanding and applying low-level programming c
 
 ### Planned Features
 
-- **Hierarchical Page Tables** – Multi-level page table structures for mapping virtual pages to physical frames.
+- **Page Table** – An array of Page Table Entries (PTEs), where each entry describes the mapping and permissions of a virtual page.
+- **Page Directory** – A top-level structure containing references to Page Tables, enabling hierarchical virtual address lookup.
+- **Page Table Manager** – Manages the creation, initialization, lookup, and destruction of Page Tables and Page Directories.
 - **Address Translation** – Virtual-to-physical address translation using hierarchical page tables.
 - **Translation Lookaside Buffer (TLB)** – Translation cache with hit/miss tracking and configurable replacement policies.
 - **Page Fault Handling** – Demand paging and simulated loading of non-resident pages.
-- **Memory Protection** – Read, write, and execute permission checks.
+- **Memory Protection** – Read, write, and execute permission checks during memory access.
 - **Multiple Address Spaces** – Isolated virtual address spaces with independent page tables.
 - **Page Replacement Algorithms** – FIFO and LRU page replacement policies.
 - **Backing Store** – Simulated storage for pages that are not currently resident in physical memory.
@@ -49,8 +51,10 @@ The simulator is designed as a set of independent components with clearly define
 |---|---|---|
 | Virtual Address Decoder | Decomposes virtual addresses into page directory index, page table index, and page offset. | Implemented |
 | Page Table Entry | Encodes physical frame numbers, presence status, and access permission flags in a 32-bit entry. | Implemented |
-| Page Table Manager | Creates, manages, and traverses hierarchical page tables. | Planned |
-| Address Translation Engine | Coordinates virtual-to-physical address translation. | Planned |
+| Page Table | Stores an array of PTEs representing virtual-to-physical page mappings. | Planned |
+| Page Directory | Stores references to Page Tables and provides the top-level structure for hierarchical lookup. | Planned |
+| Page Table Manager | Creates, manages, traverses, and destroys Page Directories and Page Tables. | Planned |
+| Address Translation Engine | Coordinates virtual-to-physical address translation using the page table structures. | Planned |
 | Physical Memory Manager | Manages simulated physical memory and physical frame allocation. | Implemented |
 | TLB | Caches recent virtual-to-physical address translations. | Planned |
 | Page Fault Handler | Handles non-resident pages, demand paging, and page loading operations. | Planned |
@@ -138,14 +142,17 @@ The initial architecture provides a foundation for future extensions and additio
 1. **Physical Memory Manager** – Implemented.
 2. **Virtual Address Decomposition** – Implemented.
 3. **Page Table Entry Encoding** – Implemented.
-4. Hierarchical Page Tables and Page Table Manager.
-5. Address Translation and TLB.
-6. Memory Access Validation and Protection.
-7. Page Fault Handling and Demand Paging.
-8. Multiple Address Spaces.
-9. Page Replacement Algorithms (FIFO and LRU).
-10. Backing Store and Page Loading.
-11. Testing, Performance Analysis, and Interactive Terminal Interface.
+4. Page Table implementation.
+5. Page Directory implementation.
+6. Page Table Manager implementation.
+7. Address Translation Engine.
+8. Translation Lookaside Buffer (TLB).
+9. Memory Access Validation and Protection.
+10. Page Fault Handling and Demand Paging.
+11. Multiple Address Spaces.
+12. Page Replacement Algorithms (FIFO and LRU).
+13. Backing Store and Page Loading.
+14. Testing, Performance Analysis, and Interactive Terminal Interface.
 
 ## Learning Objectives
 
