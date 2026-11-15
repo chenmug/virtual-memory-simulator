@@ -26,17 +26,23 @@ PAGE_TABLE_ENTRY_TEST_SOURCES = tests/test_page_table_entry.c \
                                	src/core/page_table_entry.c \
                                	$(UNITY_DIR)/unity.c
 
+PAGE_TABLE_TEST_SOURCES = tests/test_page_table.c \
+                          src/core/page_table.c \
+                          $(UNITY_DIR)/unity.c
+
 
 # Test executables
 PHYSICAL_MEMORY_TEST = $(BUILD_DIR)/test_physical_memory
 VIRTUAL_ADDRESS_TEST = $(BUILD_DIR)/test_virtual_address
 PAGE_TABLE_ENTRY_TEST = $(BUILD_DIR)/test_page_table_entry
+PAGE_TABLE_TEST = $(BUILD_DIR)/test_page_table
 
 
 # All test executables
 TEST_EXECUTABLES = $(PHYSICAL_MEMORY_TEST) \
                    $(VIRTUAL_ADDRESS_TEST) \
-				   $(PAGE_TABLE_ENTRY_TEST)
+				   $(PAGE_TABLE_ENTRY_TEST) \
+				   $(PAGE_TABLE_TEST)
 
 
 # Build directory
@@ -62,12 +68,20 @@ $(PAGE_TABLE_ENTRY_TEST): $(PAGE_TABLE_ENTRY_TEST_SOURCES) | $(BUILD_DIR)
 	@$(CC) $(CFLAGS) -I$(INCLUDE_DIR) -I$(UNITY_DIR) $(PAGE_TABLE_ENTRY_TEST_SOURCES) -o $@
 
 
+# Build PageTable tests
+$(PAGE_TABLE_TEST): $(PAGE_TABLE_TEST_SOURCES) | $(BUILD_DIR)
+	@echo "BUILDING PAGE TABLE TESTS..."
+	@$(CC) $(CFLAGS) -I$(INCLUDE_DIR) -I$(UNITY_DIR) $(PAGE_TABLE_TEST_SOURCES) -o $@
+
+
+
 # Build and run all tests
 test: $(TEST_EXECUTABLES)
 	@echo "\nRUNNING ALL TESTS..."
 	@./$(PHYSICAL_MEMORY_TEST)
 	@./$(VIRTUAL_ADDRESS_TEST)
 	@./$(PAGE_TABLE_ENTRY_TEST)
+	@./$(PAGE_TABLE_TEST)
 
 
 # Build and run all tests with sanitizers
@@ -77,6 +91,7 @@ sanitize: clean $(TEST_EXECUTABLES)
 	@./$(PHYSICAL_MEMORY_TEST)
 	@./$(VIRTUAL_ADDRESS_TEST)
 	@./$(PAGE_TABLE_ENTRY_TEST)
+	@./$(PAGE_TABLE_TEST)
 
 
 # Clean build files
