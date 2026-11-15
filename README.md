@@ -6,7 +6,7 @@ The project focuses on low-level systems programming, explicit memory representa
 
 **Status:** In Development
 
-**Current Progress:** Physical Memory Manager, Virtual Address Decoder, and Page Table Entry modules implemented, each with an independent unit test suite.
+**Current Progress:** Physical Memory Manager, Virtual Address Decoder, Page Table Entry, and Page Table modules implemented, each with an independent unit test suite.
 
 ## Project Overview
 
@@ -25,12 +25,12 @@ The implementation emphasizes understanding and applying low-level programming c
 - **Virtual Address Decomposition** – Splitting 32-bit virtual addresses into page directory index, page table index, and page offset.
 - **Page Table Entry Encoding** – 32-bit PTE representation with explicit bit-level encoding of physical frame numbers, presence status, and read/write/execute permissions.
 - **PTE Validation and Inspection** – Validation of frame numbers and flags, with operations for checking permissions, presence, and extracting physical frame numbers.
+- **Page Table Management** – Dynamic allocation and initialization of a page table containing 1024 PTEs, indexed entry access, and resource cleanup.
 - **Unit Testing** – Independent unit test suites implemented using the Unity testing framework.
 - **Runtime Safety Checks** – Support for AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ### Planned Features
 
-- **Page Table** – An array of Page Table Entries (PTEs), where each entry describes the mapping and permissions of a virtual page.
 - **Page Directory** – A top-level structure containing references to Page Tables, enabling hierarchical virtual address lookup.
 - **Page Table Manager** – Manages the creation, initialization, lookup, and destruction of Page Tables and Page Directories.
 - **Address Translation** – Virtual-to-physical address translation using hierarchical page tables.
@@ -51,7 +51,7 @@ The simulator is designed as a set of independent components with clearly define
 |---|---|---|
 | Virtual Address Decoder | Decomposes virtual addresses into page directory index, page table index, and page offset. | Implemented |
 | Page Table Entry | Encodes physical frame numbers, presence status, and access permission flags in a 32-bit entry. | Implemented |
-| Page Table | Stores an array of PTEs representing virtual-to-physical page mappings. | Planned |
+| Page Table | Stores an array of 1024 PTEs representing virtual-to-physical page mappings. Supports dynamic allocation, indexed access, and resource cleanup. | Implemented |
 | Page Directory | Stores references to Page Tables and provides the top-level structure for hierarchical lookup. | Planned |
 | Page Table Manager | Creates, manages, traverses, and destroys Page Directories and Page Tables. | Planned |
 | Address Translation Engine | Coordinates virtual-to-physical address translation using the page table structures. | Planned |
@@ -142,7 +142,7 @@ The initial architecture provides a foundation for future extensions and additio
 1. **Physical Memory Manager** – Implemented.
 2. **Virtual Address Decomposition** – Implemented.
 3. **Page Table Entry Encoding** – Implemented.
-4. Page Table implementation.
+4. **Page Table Implementation** – Implemented.
 5. Page Directory implementation.
 6. Page Table Manager implementation.
 7. Address Translation Engine.
