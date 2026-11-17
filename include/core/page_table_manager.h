@@ -1,0 +1,163 @@
+#ifndef PAGE_TABLE_MANAGER_H
+#define PAGE_TABLE_MANAGER_H
+
+/**
+ * @brief Defines the page table manager interface.
+ *
+ * This module coordinates virtual-to-physical page mapping by managing the interaction between 
+ * the Page Directory and Physical Memory Manager.
+ *
+ * The Page Table Manager is responsible for:
+ * - Creating mappings between virtual pages and physical frames.
+ * - Removing existing mappings and releasing their physical frames.
+ * - Translating virtual addresses into physical addresses.
+ *
+ * The manager does not own the Page Directory or Physical Memory.
+ * It only maintains pointers to these components and uses their interfaces
+ * to perform memory mapping operations.
+ */
+
+#include "core/page_directory.h"
+#include "core/physical_memory.h"
+
+#include <stdint.h>   // For uint32_t
+#include <stdbool.h>  // For bool
+
+
+/**
+ * @brief Represents the page table manager.
+ *
+ * Contains pointers to the Page Directory and Physical Memory Manager
+ * required to perform virtual-to-physical address mapping operations.
+ *
+ * The Page Table Manager does not own these resources.
+ * Their initialization and destruction are handled by their respective
+ * modules.
+ */
+typedef struct
+{
+    PageDirectory* page_directory;
+    PhysicalMemory* physical_memory;
+
+} PageTableManager;
+
+
+/**
+ * @brief Initializes the page table manager.
+ *
+ * Associates the manager with an existing Page Directory and
+ * Physical Memory Manager.
+ *
+ * The referenced components must already be initialized and remain
+ * valid throughout the lifetime of the Page Table Manager.
+ *
+ * @param manager Pointer to the PageTableManager to initialize.
+ * @param page_directory Pointer to an initialized PageDirectory.
+ * @param physical_memory Pointer to an initialized PhysicalMemory.
+ *
+ * @return true if initialization succeeds, false otherwise.
+ */
+bool page_table_manager_init(PageTableManager* manager, PageDirectory* page_directory, PhysicalMemory* physical_memory);
+
+
+/**
+ * @brief Creates a mapping between a virtual page and a physical frame.
+ *
+ * Decodes the virtual address to identify its Page Directory Index
+ * and Page Table Index.
+ *
+ * If the corresponding Page Table does not exist, it is created.
+ * A physical frame is then allocated and a Page Table Entry (PTE) is created with the 
+ * specified access permissions.
+ *
+ * The resulting PTE is stored in the corresponding Page Table entry.
+ * 
+ * Mapping steps:
+ * 1. Validate the Page Table Manager.
+ * 2. Decode the virtual address into its three components.
+ * 3. Retrieve the Page Table using the Page Directory Index.
+ * 4. Create the Page Table if it does not exist.
+ * 5. Retrieve the corresponding Page Table Entry.
+ * 6. Verify that the virtual page is not already mapped.
+ * 7. Allocate a physical memory frame.
+ * 8. Create a Page Table Entry with the frame number and access flags.
+ * 9. Release the allocated frame if PTE creation fails.
+ * 10. Store the new PTE in the Page Table.
+ *
+ * @param manager Pointer to the PageTableManager.
+ * @param virtual_address Virtual address identifying the page to map.
+ * @param flags Access permission flags for the new Page Table Entry.
+ *
+ * @return true if the mapping is created successfully, false otherwise.
+ */
+bool page_table_manager_map_page(PageTableManager* manager, uint32_t virtual_address, uint32_t flags);
+
+
+/**
+ * @brief Removes an existing mapping for a virtual page.
+ *
+ * Decodes the virtual address to locate the corresponding Page Table and Page Table Entry.
+ *
+ * If a valid mapping exists, its physical frame is released and the Page Table Entry is cleared.
+ * The Page Table itself is not destroyed, even if it becomes empty.
+ * 
+ * Unmapping steps:
+ * 1. Validate the Page Table Manager.
+ * 2. Decode the virtual address.
+ * 3. Retrieve the corresponding Page Table.
+ * 4. Retrieve the corresponding PTE.
+ * 5. Verify that the PTE represents a present mapping.
+ * 6. Extract the physical frame number from the PTE.
+ * 7. Release the physical frame.
+ * 8. Clear the PTE.
+ *
+ * @param manager Pointer to the PageTableManager.
+ * @param virtual_address Virtual address identifying the page to unmap.
+ *
+ * @return true if the mapping is successfully removed, false otherwise.
+ */
+bool page_table_manager_unmap_page(PageTableManager* manager, uint32_t virtual_address);
+
+
+/**
+ * @brief Translates a virtual address into a physical address.
+ *
+ * Decodes the virtual address and traverses the Page Directory and Page Table to locate 
+ * the corresponding Page Table Entry.
+ *
+ * If a present mapping exists, the physical frame number is extracted from the PTE and 
+ * combined with the original page offset to calculate the physical address.
+ *
+ * This function only performs address translation.
+ * It does not allocate physical frames or create Page Tables.
+ * 
+ * Translation steps:
+ * 1. Validate the manager and output parameter.
+ * 2. Decode the virtual address.
+ * 3. Retrieve the corresponding Page Table.
+ * 4. Retrieve the corresponding PTE.
+ * 5. Verify that the PTE represents a present mapping.
+ * 6. Extract the physical frame number.
+ * 7. Calculate the physical address using the frame number and page offset.
+ * 8. Store the translated address in the output parameter.
+ *
+ * @param manager Pointer to the PageTableManager.
+ * @param virtual_address Virtual address to translate.
+ * @param physical_address Output parameter receiving the translated physical address.
+ *
+ * @return true if translation succeeds, false otherwise.
+ */
+bool page_table_manager_translate(PageTableManager* manager, uint32_t virtual_address, uint32_t* physical_address);
+
+
+/**
+ * @brief Checks whether the Page Table Manager is properly initialized.
+ *
+ * @param manager Pointer to the PageTableManager.
+ *
+ * @return true if the manager and its referenced components are valid, false otherwise.
+ */
+bool page_table_manager_is_initialized(const PageTableManager* manager);
+
+
+#endif /* PAGE_TABLE_MANAGER_H */

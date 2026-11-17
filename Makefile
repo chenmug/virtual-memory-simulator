@@ -35,6 +35,16 @@ PAGE_DIRECTORY_TEST_SOURCES = tests/test_page_directory.c \
 							  src/core/page_table.c \
                               $(UNITY_DIR)/unity.c
 
+PAGE_TABLE_MANAGER_TEST_SOURCES = tests/test_page_table_manager.c \
+                                  src/core/page_table_manager.c \
+                                  src/core/page_directory.c \
+                                  src/core/page_table.c \
+                                  src/core/page_table_entry.c \
+                                  src/core/virtual_address.c \
+                                  src/core/physical_memory.c \
+                                  $(UNITY_DIR)/unity.c
+
+
 
 # Test executables
 PHYSICAL_MEMORY_TEST = $(BUILD_DIR)/test_physical_memory
@@ -42,6 +52,7 @@ VIRTUAL_ADDRESS_TEST = $(BUILD_DIR)/test_virtual_address
 PAGE_TABLE_ENTRY_TEST = $(BUILD_DIR)/test_page_table_entry
 PAGE_TABLE_TEST = $(BUILD_DIR)/test_page_table
 PAGE_DIRECTORY_TEST = $(BUILD_DIR)/test_page_directory
+PAGE_TABLE_MANAGER_TEST = $(BUILD_DIR)/test_page_table_manager
 
 
 # All test executables
@@ -49,7 +60,8 @@ TEST_EXECUTABLES = $(PHYSICAL_MEMORY_TEST) \
                    $(VIRTUAL_ADDRESS_TEST) \
 				   $(PAGE_TABLE_ENTRY_TEST) \
 				   $(PAGE_TABLE_TEST) \
-				   $(PAGE_DIRECTORY_TEST)
+				   $(PAGE_DIRECTORY_TEST) \
+				   $(PAGE_TABLE_MANAGER_TEST)
 
 
 # Build directory
@@ -87,6 +99,12 @@ $(PAGE_DIRECTORY_TEST): $(PAGE_DIRECTORY_TEST_SOURCES) | $(BUILD_DIR)
 	@$(CC) $(CFLAGS) -I$(INCLUDE_DIR) -I$(UNITY_DIR) $(PAGE_DIRECTORY_TEST_SOURCES) -o $@
 
 
+# Build PageTableManager tests
+$(PAGE_TABLE_MANAGER_TEST): $(PAGE_TABLE_MANAGER_TEST_SOURCES) | $(BUILD_DIR)
+	@echo "BUILDING PAGE TABLE MANAGER TESTS..."
+	@$(CC) $(CFLAGS) -I$(INCLUDE_DIR) -I$(UNITY_DIR) $(PAGE_TABLE_MANAGER_TEST_SOURCES) -o $@
+
+
 
 # Build and run all tests
 test: $(TEST_EXECUTABLES)
@@ -96,6 +114,7 @@ test: $(TEST_EXECUTABLES)
 	@./$(PAGE_TABLE_ENTRY_TEST)
 	@./$(PAGE_TABLE_TEST)
 	@./$(PAGE_DIRECTORY_TEST)
+	@./$(PAGE_TABLE_MANAGER_TEST)
 
 
 # Build and run all tests with sanitizers
@@ -107,6 +126,7 @@ sanitize: clean $(TEST_EXECUTABLES)
 	@./$(PAGE_TABLE_ENTRY_TEST)
 	@./$(PAGE_TABLE_TEST)
 	@./$(PAGE_DIRECTORY_TEST)
+	@./$(PAGE_TABLE_MANAGER_TEST)
 
 
 # Clean build files
