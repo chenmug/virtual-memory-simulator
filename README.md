@@ -6,7 +6,7 @@ The project focuses on low-level systems programming, explicit memory representa
 
 **Status:** In Development
 
-**Current Progress:** Physical Memory Manager, Virtual Address Decoder, Page Table Entry, Page Table, and Page Directory modules implemented, each with an independent unit test suite.
+**Current Progress:** Physical Memory Manager, Virtual Address Decoder, Page Table Entry, Page Table, Page Directory, and Page Table Manager modules implemented, each with an independent unit test suite.
 
 ## Project Overview
 
@@ -25,15 +25,15 @@ The implementation emphasizes understanding and applying low-level programming c
 - **Virtual Address Decomposition** – Splitting 32-bit virtual addresses into page directory index, page table index, and page offset.
 - **Page Table Entry Encoding** – 32-bit PTE representation with explicit bit-level encoding of physical frame numbers, presence status, and read/write/execute permissions.
 - **PTE Validation and Inspection** – Validation of frame numbers and flags, with operations for checking permissions, presence, and extracting physical frame numbers.
-- **Page Table Management** – Dynamic allocation and initialization of a page table containing 1024 PTEs, indexed entry access, and resource cleanup.
-- **Page Directory Management** – Hierarchical page table organization using 1024 entries containing pointers to Page Tables, dynamic Page Table creation, indexed lookup, and ownership-based resource cleanup.
+- **Page Table Management** – Dynamic allocation and initialization of page tables containing 1024 PTEs, indexed entry access, and resource cleanup.
+- **Page Directory Management** – Hierarchical page table organization using 1024 entries containing pointers to page tables, dynamic page table creation, indexed lookup, and ownership-based resource cleanup.
+- **Page Mapping and Unmapping** – Creation and removal of virtual-to-physical page mappings, including physical frame allocation and release.
+- **Virtual-to-Physical Address Translation** – Translation of virtual addresses using the page directory and page table hierarchy, while preserving the page offset.
 - **Unit Testing** – Independent unit test suites implemented using the Unity testing framework.
 - **Runtime Safety Checks** – Support for AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ### Planned Features
 
-- **Page Table Manager** – Coordinates the management and lifecycle of Page Directories and Page Tables.
-- **Address Translation** – Virtual-to-physical address translation using hierarchical page tables.
 - **Translation Lookaside Buffer (TLB)** – Translation cache with hit/miss tracking and configurable replacement policies.
 - **Page Fault Handling** – Demand paging and simulated loading of non-resident pages.
 - **Memory Protection** – Read, write, and execute permission checks during memory access.
@@ -52,9 +52,8 @@ The simulator is designed as a set of independent components with clearly define
 | Virtual Address Decoder | Decomposes virtual addresses into page directory index, page table index, and page offset. | Implemented |
 | Page Table Entry | Encodes physical frame numbers, presence status, and access permission flags in a 32-bit entry. | Implemented |
 | Page Table | Stores an array of 1024 PTEs representing virtual-to-physical page mappings. Supports dynamic allocation, indexed access, and resource cleanup. | Implemented |
-| Page Directory | Stores pointers to Page Tables, supports dynamic table creation and indexed lookup, and manages the lifecycle of its owned Page Tables. | Implemented |
-| Page Table Manager | Coordinates the creation, management, traversal, and destruction of Page Directories and Page Tables. | Planned |
-| Address Translation Engine | Coordinates virtual-to-physical address translation using the page table structures. | Planned |
+| Page Directory | Stores pointers to page tables, supports dynamic table creation and indexed lookup, and manages the lifecycle of its owned page tables. | Implemented |
+| Page Table Manager | Coordinates page mapping and unmapping, physical frame allocation and release, and virtual-to-physical address translation. | Implemented |
 | Physical Memory Manager | Manages simulated physical memory and physical frame allocation. | Implemented |
 | TLB | Caches recent virtual-to-physical address translations. | Planned |
 | Page Fault Handler | Handles non-resident pages, demand paging, and page loading operations. | Planned |
@@ -109,18 +108,17 @@ make clean
 - **Build System:** GNU Make
 - **Debugging:** GDB
 - **Testing:** Unity testing framework
-- **Memory Analysis:** AddressSanitizer, UndefinedBehaviorSanitizer, and Valgrind
+- **Memory Analysis:** AddressSanitizer and UndefinedBehaviorSanitizer
 
 ## Design Principles
 
 - **Modular Architecture** – Independent components with well-defined interfaces and responsibilities.
 - **Explicit Memory Representation** – Direct control over memory structures and bit-level data encoding.
 - **Memory Ownership** – Clear allocation, deallocation, and ownership responsibilities.
-- **Separation of Concerns** – Independent simulation logic and terminal interface.
-- **Deterministic Execution** – Reproducible workloads and predictable simulation behavior.
-- **Memory Consistency** – Maintaining consistency between page tables, TLB entries, and physical frame allocation state.
+- **Separation of Concerns** – Each component is responsible for a distinct part of the memory management subsystem.
 - **Invariant Validation** – Enforcing memory management invariants and detecting invalid mappings or inconsistent internal states.
-- **Observability** – Structured runtime visualization, memory inspection, and detailed event tracing.
+- **Resource Safety** – Handling allocation failures and releasing resources when operations cannot be completed.
+- **Testability** – Designing components with clear interfaces and independently testable behavior.
 
 ## Project Scope
 
@@ -144,15 +142,15 @@ The initial architecture provides a foundation for future extensions and additio
 3. **Page Table Entry Encoding** – Implemented.
 4. **Page Table Implementation** – Implemented.
 5. **Page Directory Implementation** – Implemented.
-6. Page Table Manager implementation.
-7. Address Translation Engine.
-8. Translation Lookaside Buffer (TLB).
-9. Memory Access Validation and Protection.
-10. Page Fault Handling and Demand Paging.
-11. Multiple Address Spaces.
-12. Page Replacement Algorithms (FIFO and LRU).
-13. Backing Store and Page Loading.
-14. Testing, Performance Analysis, and Interactive Terminal Interface.
+6. **Page Table Manager and Basic Address Translation** – Implemented.
+7. Translation Lookaside Buffer (TLB).
+8. Memory Access Validation and Protection.
+9. Page Fault Handling and Demand Paging.
+10. Multiple Address Spaces.
+11. Page Replacement Algorithms (FIFO and LRU).
+12. Backing Store and Page Loading.
+13. Testing and Performance Analysis.
+14. Interactive Terminal Interface.
 
 ## Learning Objectives
 
