@@ -4,6 +4,8 @@
 #include <stddef.h>  // For NULL
 
 
+// ********** PAGE TABLE MANAGER INIT ***********
+
 bool page_table_manager_init(PageTableManager* manager, PageDirectory* page_directory, PhysicalMemory* physical_memory)
 {
     if (manager == NULL || page_directory == NULL || page_directory->entries == NULL ||
@@ -23,6 +25,8 @@ bool page_table_manager_init(PageTableManager* manager, PageDirectory* page_dire
     return true;
 }
 
+
+// ******** PAGE TABLE MANAGER MAP PAGE *********
 
 bool page_table_manager_map_page(PageTableManager* manager, uint32_t virtual_address, uint32_t flags)
 {
@@ -84,6 +88,8 @@ bool page_table_manager_map_page(PageTableManager* manager, uint32_t virtual_add
 }
 
 
+// ******* PAGE TABLE MANAGER UNMAP PAGE ********
+
 bool page_table_manager_unmap_page(PageTableManager* manager, uint32_t virtual_address)
 {
     if (!page_table_manager_is_initialized(manager))
@@ -117,6 +123,8 @@ bool page_table_manager_unmap_page(PageTableManager* manager, uint32_t virtual_a
 }
 
 
+// ******** PAGE TABLE MANAGER TRANSLATE ********
+
 bool page_table_manager_translate(PageTableManager* manager, uint32_t virtual_address, uint32_t* physical_address)
 {
     if (!page_table_manager_is_initialized(manager) || physical_address == NULL)
@@ -145,6 +153,8 @@ bool page_table_manager_translate(PageTableManager* manager, uint32_t virtual_ad
     return true;
 }
 
+
+// ***** PAGE TABLE MANAGER IS INITIALIZED ******
 
 bool page_table_manager_is_initialized(const PageTableManager* manager)
 {
