@@ -4,13 +4,16 @@
 /**
  * @brief Defines the page table manager interface.
  *
- * This module coordinates virtual-to-physical page mapping by managing the interaction between 
+ * This module manages virtual-to-physical page mappings by coordinating
  * the Page Directory and Physical Memory Manager.
  *
  * The Page Table Manager is responsible for:
  * - Creating mappings between virtual pages and physical frames.
  * - Removing existing mappings and releasing their physical frames.
- * - Translating virtual addresses into physical addresses.
+ * - Providing page table lookup and basic address translation through
+ *   page table walks.
+ *
+ * Address translation acceleration through the TLB is handled by the Memory Management Unit (MMU).
  *
  * The manager does not own the Page Directory or Physical Memory.
  * It only maintains pointers to these components and uses their interfaces
@@ -28,11 +31,10 @@
  * @brief Represents the page table manager.
  *
  * Contains pointers to the Page Directory and Physical Memory Manager
- * required to perform virtual-to-physical address mapping operations.
+ * required to manage virtual-to-physical page mappings.
  *
  * The Page Table Manager does not own these resources.
- * Their initialization and destruction are handled by their respective
- * modules.
+ * Their initialization and destruction are handled by their respective modules.
  */
 typedef struct
 {
@@ -120,17 +122,20 @@ bool page_table_manager_unmap_page(PageTableManager* manager, uint32_t virtual_a
 
 
 /**
- * @brief Translates a virtual address into a physical address.
+ * @brief Performs a basic virtual-to-physical address translation using the page table hierarchy.
  *
- * Decodes the virtual address and traverses the Page Directory and Page Table to locate 
- * the corresponding Page Table Entry.
+ * Decodes the virtual address and traverses the Page Directory and Page Table to locate the 
+ * corresponding Page Table Entry.
  *
- * If a present mapping exists, the physical frame number is extracted from the PTE and 
- * combined with the original page offset to calculate the physical address.
+ * If a present mapping exists, the physical frame number is extracted from the PTE and combined 
+ * with the original page offset to calculate the physical address.
  *
- * This function only performs address translation.
- * It does not allocate physical frames or create Page Tables.
- * 
+ * This function performs a page table walk only.
+ * It does not use the TLB, allocate physical frames, or create Page Tables.
+ *
+ * The Memory Management Unit (MMU) will use this operation to resolve
+ * TLB misses during the address translation process.
+ *
  * Translation steps:
  * 1. Validate the manager and output parameter.
  * 2. Decode the virtual address.
