@@ -125,9 +125,9 @@ bool page_table_manager_unmap_page(PageTableManager* manager, uint32_t virtual_a
 
 // ******** PAGE TABLE MANAGER TRANSLATE ********
 
-bool page_table_manager_translate(PageTableManager* manager, uint32_t virtual_address, uint32_t* physical_address)
+bool page_table_manager_translate(PageTableManager* manager, uint32_t virtual_address, uint32_t* physical_address, uint32_t* flags)
 {
-    if (!page_table_manager_is_initialized(manager) || physical_address == NULL)
+    if (!page_table_manager_is_initialized(manager) || physical_address == NULL || flags == NULL)
     {
         return false;
     }
@@ -148,7 +148,10 @@ bool page_table_manager_translate(PageTableManager* manager, uint32_t virtual_ad
 
     uint32_t frame_number = pte_get_frame_number(*pte);
     uint32_t translated_address = (frame_number * FRAME_SIZE) + parts.page_offset;
+    uint32_t translated_flags = *pte & PTE_FLAGS_MASK;
+
     *physical_address = translated_address;
+    *flags = translated_flags;
 
     return true;
 }

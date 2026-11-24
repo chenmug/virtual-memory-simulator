@@ -408,9 +408,12 @@ void test_translate_success(void)
 
     uint32_t virtual_address = 0x12345ABCu;
     uint32_t physical_address = 0;
+    uint32_t flags = 0;
+
+    uint32_t expected_flags = PTE_READ | PTE_PRESENT;
 
     TEST_ASSERT_TRUE(page_table_manager_map_page(&manager, virtual_address, PTE_READ));
-    TEST_ASSERT_TRUE(page_table_manager_translate(&manager, virtual_address, &physical_address));
+    TEST_ASSERT_TRUE(page_table_manager_translate(&manager, virtual_address, &physical_address, &flags));
 
     VirtualAddressParts parts = virtual_address_decode(virtual_address);
     PageTable* table = page_directory_get_table(&page_directory, parts.page_directory_index);
@@ -420,6 +423,7 @@ void test_translate_success(void)
     uint32_t expected_address = (frame_number * FRAME_SIZE) + parts.page_offset;
 
     TEST_ASSERT_EQUAL_UINT32(expected_address, physical_address);
+    TEST_ASSERT_EQUAL_UINT32(expected_flags, flags);
 }
 
 
@@ -429,9 +433,10 @@ void test_translate_preserves_page_offset(void)
 
     uint32_t virtual_address = 0x12345ABCu;
     uint32_t physical_address = 0;
+    uint32_t flags = 0;
 
     TEST_ASSERT_TRUE(page_table_manager_map_page(&manager, virtual_address, PTE_READ));
-    TEST_ASSERT_TRUE(page_table_manager_translate(&manager, virtual_address, &physical_address));
+    TEST_ASSERT_TRUE(page_table_manager_translate(&manager, virtual_address, &physical_address, &flags));
 
     // The page offset must remain unchanged during translation.
     TEST_ASSERT_EQUAL_UINT32(virtual_address & BIT_MASK(PAGE_OFFSET_BITS), physical_address & BIT_MASK(PAGE_OFFSET_BITS));
@@ -441,8 +446,9 @@ void test_translate_preserves_page_offset(void)
 void test_translate_null_manager(void)
 {
     uint32_t physical_address = 0;
+    uint32_t flags;
 
-    TEST_ASSERT_FALSE(page_table_manager_translate(NULL, 0x1000u, &physical_address));
+    TEST_ASSERT_FALSE(page_table_manager_translate(NULL, 0x1000u, &physical_address, &flags));
 }
 
 
@@ -450,15 +456,28 @@ void test_translate_null_output_parameter(void)
 {
     initialize_environment();
 
-    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, 0x1000u, NULL));
+    uint32_t flags;
+
+    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, 0x1000u, NULL, &flags));
+}
+
+
+void test_translate_null_flags(void)
+{
+    initialize_environment();
+
+    uint32_t physical_address = 0;
+
+    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, 0x1000u, &physical_address, NULL));
 }
 
 
 void test_translate_uninitialized_manager(void)
 {
     uint32_t physical_address = 0;
+    uint32_t flags = 0;
 
-    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, 0x1000u, &physical_address));
+    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, 0x1000u, &physical_address, &flags));
 }
 
 
@@ -467,8 +486,9 @@ void test_translate_missing_page_table(void)
     initialize_environment();
 
     uint32_t physical_address = 0;
+    uint32_t flags = 0;
 
-    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, 0x1000u, &physical_address));
+    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, 0x1000u, &physical_address, &flags));
 }
 
 
@@ -478,12 +498,13 @@ void test_translate_not_present_pte(void)
 
     uint32_t virtual_address = 0x1000u;
     uint32_t physical_address = 0;
+    uint32_t flags = 0;
 
     VirtualAddressParts parts = virtual_address_decode(virtual_address);
 
     // Create a Page Table, but do not map a physical frame
     TEST_ASSERT_TRUE(page_directory_create_table(&page_directory, parts.page_directory_index));
-    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, virtual_address, &physical_address));
+    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, virtual_address, &physical_address, &flags));
 }
 
 
@@ -492,10 +513,12 @@ void test_translate_does_not_modify_output_on_failure(void)
     initialize_environment();
 
     uint32_t physical_address = 0xDEADBEEFu;
+    uint32_t flags = 0xCAFEBABEu;
 
-    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, 0x1000u, &physical_address));
+    TEST_ASSERT_FALSE(page_table_manager_translate(&manager, 0x1000u, &physical_address, &flags));
     // The output parameter must remain unchanged on failure
     TEST_ASSERT_EQUAL_UINT32(0xDEADBEEFu, physical_address);
+    TEST_ASSERT_EQUAL_UINT32(0xCAFEBABEu, flags);
 }
 
 
@@ -505,12 +528,13 @@ void test_translate_does_not_allocate_frames(void)
 
     uint32_t virtual_address = 0x1000u;
     uint32_t physical_address = 0;
+    uint32_t flags = 0;
 
     TEST_ASSERT_TRUE(page_table_manager_map_page(&manager, virtual_address, PTE_READ));
 
     uint32_t allocated_before = count_allocated_frames();
 
-    TEST_ASSERT_TRUE(page_table_manager_translate(&manager, virtual_address, &physical_address));
+    TEST_ASSERT_TRUE(page_table_manager_translate(&manager, virtual_address, &physical_address, &flags));
     TEST_ASSERT_EQUAL_UINT32(allocated_before, count_allocated_frames());
 }
 
@@ -558,6 +582,7 @@ int main(void)
     RUN_TEST(test_translate_preserves_page_offset);
     RUN_TEST(test_translate_null_manager);
     RUN_TEST(test_translate_null_output_parameter);
+    RUN_TEST(test_translate_null_flags);
     RUN_TEST(test_translate_uninitialized_manager);
     RUN_TEST(test_translate_missing_page_table);
     RUN_TEST(test_translate_not_present_pte);

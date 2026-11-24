@@ -128,13 +128,12 @@ bool page_table_manager_unmap_page(PageTableManager* manager, uint32_t virtual_a
  * corresponding Page Table Entry.
  *
  * If a present mapping exists, the physical frame number is extracted from the PTE and combined 
- * with the original page offset to calculate the physical address.
+ * with the original page offset to calculate he physical address. The associated PTE flags are also returned.
  *
- * This function performs a page table walk only.
- * It does not use the TLB, allocate physical frames, or create Page Tables.
+ * This function performs a page table walk only. It does not use the TLB, allocate physical frames, or create Page Tables.
  *
- * The Memory Management Unit (MMU) will use this operation to resolve
- * TLB misses during the address translation process.
+ * The Memory Management Unit (MMU) uses this operation to resolve TLB misses during the address 
+ * translation process.
  *
  * Translation steps:
  * 1. Validate the manager and output parameter.
@@ -143,16 +142,17 @@ bool page_table_manager_unmap_page(PageTableManager* manager, uint32_t virtual_a
  * 4. Retrieve the corresponding PTE.
  * 5. Verify that the PTE represents a present mapping.
  * 6. Extract the physical frame number.
- * 7. Calculate the physical address using the frame number and page offset.
- * 8. Store the translated address in the output parameter.
+ * 7. Calculate the physical address using the frame number and page offset and the flags.
+ * 8. Store the translated address and translated flags in the output parameters.
  *
  * @param manager Pointer to the PageTableManager.
  * @param virtual_address Virtual address to translate.
  * @param physical_address Output parameter receiving the translated physical address.
+ * @param flags Output parameter receiving the PTE flags.
  *
  * @return true if translation succeeds, false otherwise.
  */
-bool page_table_manager_translate(PageTableManager* manager, uint32_t virtual_address, uint32_t* physical_address);
+bool page_table_manager_translate(PageTableManager* manager, uint32_t virtual_address, uint32_t* physical_address, uint32_t* flags);
 
 
 /**
