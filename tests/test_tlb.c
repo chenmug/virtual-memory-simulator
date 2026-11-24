@@ -387,6 +387,27 @@ void test_tlb_reset_stats(void)
 }
 
 
+void test_tlb_is_initialized_succsess(void)
+{
+    TEST_ASSERT_TRUE(tlb_init(&tlb));
+    TEST_ASSERT_TRUE(tlb_is_initialized(&tlb));
+    TEST_ASSERT_TRUE(tlb.initialized);
+}
+
+
+void test_tlb_is_initialized_with_null(void)
+{
+    TEST_ASSERT_FALSE(tlb_is_initialized(NULL));
+}
+
+
+void test_tlb_is_initialized_before_init(void)
+{
+    TLB local_tlb = {0};
+
+    TEST_ASSERT_FALSE(tlb_is_initialized(&local_tlb));
+}
+
 
 int main(void)
 {
@@ -425,6 +446,10 @@ int main(void)
     RUN_TEST(test_tlb_get_stats_returns_correct_values);
     RUN_TEST(test_tlb_get_stats_handles_null);
     RUN_TEST(test_tlb_reset_stats);
+
+    RUN_TEST(test_tlb_is_initialized_succsess);
+    RUN_TEST(test_tlb_is_initialized_with_null);
+    RUN_TEST(test_tlb_is_initialized_before_init);
 
     return UNITY_END();
 }

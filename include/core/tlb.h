@@ -45,8 +45,7 @@ typedef struct
 /**
  * @brief Represents the Translation Lookaside Buffer.
  *
- * Stores cached virtual-to-physical address translations and maintains
- * access metadata and lookup statistics.
+ * Stores cached virtual-to-physical address translations and maintains access metadata and lookup statistics.
  */
 typedef struct
 {
@@ -54,6 +53,7 @@ typedef struct
     uint64_t access_counter;         // Global access counter used to assign LRU timestamps to entries
     uint64_t hits;                   // Total number of successful TLB lookups
     uint64_t misses;                 // Total number of unsuccessful TLB lookups
+    bool initialized;                // Indicates whether the TLB has been successfully initialized.
 
 } TLB;
 
@@ -161,5 +161,15 @@ bool tlb_get_stats(const TLB* tlb, TLBStats* stats);
  * @param tlb Pointer to the TLB instance.
  */
 void tlb_reset_stats(TLB* tlb);
+
+
+/**
+ * @brief Checks whether the TLB has been successfully initialized.
+ *
+ * @param tlb Pointer to the TLB instance.
+ *
+ * @return true if the TLB is not NULL and has been initialized, false otherwise.
+ */
+bool tlb_is_initialized(const TLB* tlb);
 
 #endif /* TLB_H */

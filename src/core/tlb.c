@@ -14,6 +14,7 @@ bool tlb_init(TLB* tlb)
     }
 
     memset(tlb, 0, sizeof(*tlb));
+    tlb->initialized = true;
     
     return true;
 }
@@ -181,4 +182,12 @@ void tlb_reset_stats(TLB* tlb)
 
     tlb->hits = 0;
     tlb->misses = 0;
+}
+
+
+// ********* TLB IS INITIALIZED *********
+
+bool tlb_is_initialized(const TLB* tlb)
+{
+    return (tlb != NULL && tlb->initialized);
 }
