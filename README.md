@@ -6,7 +6,7 @@ The project focuses on low-level systems programming, explicit memory representa
 
 **Status:** In Development
 
-**Current Progress:** Physical Memory Manager, Virtual Address Decoder, Page Table Entry, Page Table, Page Directory, Page Table Manager, and Translation Lookaside Buffer (TLB) modules implemented, each with an independent unit test suite.
+**Current Progress:** Physical Memory Manager, Virtual Address Decoder, Page Table Entry, Page Table, Page Directory, Page Table Manager, Translation Lookaside Buffer (TLB), and Memory Management Unit (MMU) implemented, each with an independent unit test suite.
 
 ## Project Overview
 
@@ -31,13 +31,13 @@ The implementation emphasizes understanding and applying low-level programming c
 - **Basic Virtual-to-Physical Address Translation** – Page table-based address translation with page offset preservation.
 - **Translation Lookaside Buffer (TLB)** – Fixed-capacity translation cache mapping virtual page numbers to physical frame numbers, using an LRU-based replacement policy.
 - **TLB Statistics and Management** – Hit/miss tracking, entry invalidation, cache clearing, and statistics reset.
+- **Memory Management Unit (MMU)** – Coordinates virtual-to-physical address translation by checking the TLB first and performing a page table walk on TLB misses.
+- **TLB Integration and Coherence** – Integrates TLB lookups with page table translation and invalidates cached translations after successful page mapping and unmapping operations.
 - **Unit Testing** – Independent unit test suites implemented using the Unity testing framework.
 - **Runtime Safety Checks** – Support for AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ### Planned Features
 
-- **Memory Management Unit (MMU)** – Dedicated component coordinating address translation, TLB lookups, and page table walks.
-- **TLB Integration** – Integration of the TLB into the MMU translation pipeline, including invalidation after mapping changes.
 - **Memory Protection** – Read, write, and execute permission checks during memory access.
 - **Page Fault Handling** – Demand paging and simulated loading of non-resident pages.
 - **Multiple Address Spaces** – Isolated virtual address spaces with independent page tables.
@@ -59,7 +59,7 @@ The simulator is designed as a set of independent components with clearly define
 | Page Table Manager | Coordinates page mapping and unmapping, physical frame allocation and release, and page table management. | Implemented |
 | Physical Memory Manager | Manages simulated physical memory and physical frame allocation. | Implemented |
 | TLB | Caches recent virtual page to physical frame translations using an LRU replacement policy. Tracks hits and misses. | Implemented |
-| Memory Management Unit (MMU) | Coordinates the translation process, including TLB lookups, page table walks, and physical address generation. | Planned |
+| MMU | Coordinates address translation through TLB lookups, page table walks on TLB misses, and physical address generation. Maintains TLB consistency by invalidating cached translations after mapping changes. | Implemented |
 | Page Fault Handler | Handles non-resident pages, demand paging, and page loading operations. | Planned |
 | Memory Access Validation | Validates access permissions and detects protection violations. | Planned |
 | Page Replacement Manager | Implements page replacement policies such as FIFO and LRU. | Planned |
@@ -149,8 +149,8 @@ The initial architecture provides a foundation for future extensions and additio
 5. **Page Directory Implementation** – Implemented.
 6. **Page Table Manager** – Implemented.
 7. **Translation Lookaside Buffer (TLB)** – Implemented.
-8. Memory Management Unit (MMU) implementation.
-9. TLB integration with the MMU.
+8. **Memory Management Unit (MMU)** – Implemented.
+9. **TLB integration with the MMU** – Implemented.
 10. Memory Access Validation and Protection.
 11. Page Fault Handling and Demand Paging.
 12. Multiple Address Spaces.
