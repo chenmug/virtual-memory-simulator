@@ -34,6 +34,17 @@ typedef struct
 
 
 /**
+ * @brief Represents physical memory allocation statistics.
+ */
+typedef struct
+{
+    uint32_t allocated_frames;  // Number of currently allocated frames.
+    uint32_t free_frames;       // Number of currently available frames.
+
+} PhysicalMemoryStats;
+
+
+/**
  * @brief Initializes the physical memory manager.
  *        Allocates the physical memory byte array and the frame bitmap.
  *
@@ -99,5 +110,45 @@ bool physical_memory_free_frame(PhysicalMemory* pm, uint32_t frame_index);
  *         - The frame is not allocated.
  */
 uint8_t* physical_memory_get_ptr(PhysicalMemory* pm, uint32_t frame_index, uint32_t offset);
+
+
+/**
+ * @brief Retrieves the current physical memory allocation statistics.
+ *
+ * Iterates through the frame bitmap and counts the number of allocated and free physical memory frames.
+ *
+ * The retrieved statistics include:
+ * - The total number of allocated frames.
+ * - The total number of free frames.
+ *
+ * @param pm Pointer to the initialized PhysicalMemory structure.
+ * @param stats Output pointer to a PhysicalMemoryStats structure that receives the allocation statistics.
+ *
+ * @return true if the statistics are retrieved successfully, false if:
+ *         - Any input pointer is NULL.
+ *         - The physical memory manager is not initialized.
+ */
+bool physical_memory_get_stats(const PhysicalMemory* pm, PhysicalMemoryStats* stats);
+
+
+/**
+ * @brief Checks whether a specific physical memory frame is allocated.
+ *
+ * Reads the allocation status of the specified frame from the frame bitmap without modifying the physical memory state.
+ *
+ * The allocation status is returned through the is_allocated output parameter:
+ * - true means the frame is currently allocated.
+ * - false means the frame is currently free.
+ *
+ * @param pm Pointer to the initialized PhysicalMemory structure.
+ * @param frame_index Index of the physical frame to check.
+ * @param is_allocated Output pointer receiving the frame allocation status.
+ *
+ * @return true if the frame allocation status is retrieved successfully, false if:
+ *         - Any input pointer is NULL.
+ *         - The physical memory manager is not initialized.
+ *         - The frame index is out of range.
+ */
+bool physical_memory_is_frame_allocated(const PhysicalMemory* pm, uint32_t frame_index, bool* is_allocated);
 
 #endif /* PHYSICAL_MEMORY_H */

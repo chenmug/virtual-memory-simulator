@@ -3,10 +3,12 @@
 
 
 static PhysicalMemory pm;
+static PhysicalMemoryStats stats;
 
 void setUp(void)
 {
     pm = (PhysicalMemory){0};
+    stats = (PhysicalMemoryStats){0};
 }
 
 void tearDown(void)
@@ -310,6 +312,166 @@ void test_write_and_read_multiple_offsets(void)
 }
 
 
+void test_get_stats_all_frames_free(void)
+{
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+    TEST_ASSERT_TRUE(physical_memory_get_stats(&pm, &stats));
+    TEST_ASSERT_EQUAL_UINT32(0, stats.allocated_frames);
+    TEST_ASSERT_EQUAL_UINT32(FRAME_COUNT, stats.free_frames);
+}
+
+
+void test_get_stats_some_frames_allocated(void)
+{
+    uint32_t frame_index;
+
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+
+    for (uint32_t i = 0; i < 5; ++i)
+    {
+        TEST_ASSERT_TRUE(physical_memory_allocate_frame(&pm, &frame_index));
+    }
+
+    TEST_ASSERT_TRUE(physical_memory_get_stats(&pm, &stats));
+    TEST_ASSERT_EQUAL_UINT32(5, stats.allocated_frames);
+    TEST_ASSERT_EQUAL_UINT32(FRAME_COUNT - 5, stats.free_frames);
+}
+
+
+void test_get_stats_all_frames_allocated(void)
+{
+    uint32_t frame_index;
+
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+
+    for (uint32_t i = 0; i < FRAME_COUNT; ++i)
+    {
+        TEST_ASSERT_TRUE(physical_memory_allocate_frame(&pm, &frame_index));
+    }
+
+    TEST_ASSERT_TRUE(physical_memory_get_stats(&pm, &stats));
+    TEST_ASSERT_EQUAL_UINT32(FRAME_COUNT, stats.allocated_frames);
+    TEST_ASSERT_EQUAL_UINT32(0, stats.free_frames);
+}
+
+
+void test_get_stats_after_free_frame(void)
+{
+    uint32_t frame_index;
+
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+    TEST_ASSERT_TRUE(physical_memory_allocate_frame(&pm, &frame_index));
+    TEST_ASSERT_TRUE(physical_memory_allocate_frame(&pm, &frame_index));
+    TEST_ASSERT_TRUE(physical_memory_free_frame(&pm, 0));
+    TEST_ASSERT_TRUE(physical_memory_get_stats(&pm, &stats));
+
+    TEST_ASSERT_EQUAL_UINT32(1, stats.allocated_frames);
+    TEST_ASSERT_EQUAL_UINT32(FRAME_COUNT - 1, stats.free_frames);
+}
+
+
+void test_get_stats_resets_previous_values(void)
+{
+    uint32_t frame_index;
+    stats.allocated_frames = 100;
+    stats.free_frames = 200;
+
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+    TEST_ASSERT_TRUE(physical_memory_allocate_frame(&pm, &frame_index));
+    TEST_ASSERT_TRUE(physical_memory_get_stats(&pm, &stats));
+
+    TEST_ASSERT_EQUAL_UINT32(1, stats.allocated_frames);
+    TEST_ASSERT_EQUAL_UINT32(FRAME_COUNT - 1, stats.free_frames);
+}
+
+
+void test_get_stats_null_memory(void)
+{
+    TEST_ASSERT_FALSE(physical_memory_get_stats(NULL, &stats));
+}
+
+
+void test_get_stats_null_output(void)
+{
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+    TEST_ASSERT_FALSE(physical_memory_get_stats(&pm, NULL));
+}
+
+
+void test_get_stats_uninitialized_memory(void)
+{
+    TEST_ASSERT_FALSE(physical_memory_get_stats(&pm, &stats));
+}
+
+
+void test_is_frame_allocated_true(void)
+{
+    uint32_t frame_index;
+    bool is_allocated = false;
+
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+    TEST_ASSERT_TRUE(physical_memory_allocate_frame(&pm, &frame_index));
+    TEST_ASSERT_TRUE(physical_memory_is_frame_allocated(&pm, frame_index, &is_allocated));
+    TEST_ASSERT_TRUE(is_allocated);
+}
+
+
+void test_is_frame_allocated_false(void)
+{
+    bool is_allocated = true;
+
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+    TEST_ASSERT_TRUE(physical_memory_is_frame_allocated(&pm, 0, &is_allocated));
+    TEST_ASSERT_FALSE(is_allocated);
+}
+
+
+void test_is_frame_allocated_after_free(void)
+{
+    uint32_t frame_index;
+    bool is_allocated = true;
+
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+    TEST_ASSERT_TRUE(physical_memory_allocate_frame(&pm, &frame_index));
+    TEST_ASSERT_TRUE(physical_memory_free_frame(&pm, frame_index));
+    TEST_ASSERT_TRUE(physical_memory_is_frame_allocated(&pm, frame_index, &is_allocated));
+    TEST_ASSERT_FALSE(is_allocated);
+}
+
+
+void test_is_frame_allocated_out_of_range(void)
+{
+    bool is_allocated = false;
+
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+    TEST_ASSERT_FALSE(physical_memory_is_frame_allocated(&pm, FRAME_COUNT, &is_allocated));
+}
+
+
+void test_is_frame_allocated_null_memory(void)
+{
+    bool is_allocated = false;
+
+    TEST_ASSERT_FALSE(physical_memory_is_frame_allocated(NULL, 0, &is_allocated));
+}
+
+
+void test_is_frame_allocated_null_output(void)
+{
+    TEST_ASSERT_TRUE(physical_memory_init(&pm));
+    TEST_ASSERT_FALSE(physical_memory_is_frame_allocated(&pm, 0, NULL));
+}
+
+
+void test_is_frame_allocated_uninitialized_memory(void)
+{
+    bool is_allocated = false;
+
+    TEST_ASSERT_FALSE(physical_memory_is_frame_allocated(&pm, 0, &is_allocated));
+}
+
+
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -338,6 +500,23 @@ int main(void)
 
     RUN_TEST(test_write_and_read_memory);
     RUN_TEST(test_write_and_read_multiple_offsets);
+
+    RUN_TEST(test_get_stats_all_frames_free);
+    RUN_TEST(test_get_stats_some_frames_allocated);
+    RUN_TEST(test_get_stats_all_frames_allocated);
+    RUN_TEST(test_get_stats_after_free_frame);
+    RUN_TEST(test_get_stats_resets_previous_values);
+    RUN_TEST(test_get_stats_null_memory);
+    RUN_TEST(test_get_stats_null_output);
+    RUN_TEST(test_get_stats_uninitialized_memory);
+
+    RUN_TEST(test_is_frame_allocated_true);
+    RUN_TEST(test_is_frame_allocated_false);
+    RUN_TEST(test_is_frame_allocated_after_free);
+    RUN_TEST(test_is_frame_allocated_out_of_range);
+    RUN_TEST(test_is_frame_allocated_null_memory);
+    RUN_TEST(test_is_frame_allocated_null_output);
+    RUN_TEST(test_is_frame_allocated_uninitialized_memory);
 
     return UNITY_END();
 }

@@ -127,3 +127,47 @@ uint8_t* physical_memory_get_ptr(PhysicalMemory* pm, uint32_t frame_index, uint3
 
     return &(pm->memory[physical_address]);
 }
+
+
+// ********** PHYSICAL MEMORY GET STATS **********
+
+bool physical_memory_get_stats(const PhysicalMemory* pm, PhysicalMemoryStats* stats)
+{
+    if (pm == NULL || pm->frame_bitmap == NULL || pm->memory == NULL || stats == NULL)
+    {
+        return false;
+    }
+
+    stats->allocated_frames = 0;
+    stats->free_frames = 0;
+
+    for (size_t i = 0; i < FRAME_COUNT; ++i)
+    {
+        if (pm->frame_bitmap[i])
+        {
+            stats->allocated_frames++;
+        }
+        else
+        {
+            stats->free_frames++;
+        }
+    }
+
+    return true;
+}
+
+
+// ****** PHYSICAL MEMORY IS FRAME ALLOCATED *****
+
+bool physical_memory_is_frame_allocated(const PhysicalMemory* pm, uint32_t frame_index, bool* is_allocated)
+{
+    if (pm == NULL || pm->frame_bitmap == NULL || pm->memory == NULL
+        || is_allocated == NULL || frame_index >= FRAME_COUNT)
+    {
+        return false;
+    }
+
+    *is_allocated = pm->frame_bitmap[frame_index];
+
+    return true;
+}
