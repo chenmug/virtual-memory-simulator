@@ -32,6 +32,7 @@ The implementation emphasizes understanding and applying low-level programming c
 - **Translation Lookaside Buffer (TLB)** – Fixed-capacity translation cache mapping virtual page numbers to physical frame numbers, using an LRU-based replacement policy.
 - **TLB Statistics and Management** – Hit/miss tracking, entry invalidation, cache clearing, and statistics reset.
 - **Memory Management Unit (MMU)** – Coordinates virtual-to-physical address translation by checking the TLB first and performing a page table walk on TLB misses.
+- **Detailed Translation Tracking** – Provides detailed information about virtual-to-physical translations, including decoded address components, physical frame information, TLB hit/miss status, and page table walk tracking.
 - **TLB Integration and Coherence** – Integrates TLB lookups with page table translation and invalidates cached translations after successful page mapping and unmapping operations.
 - **Unit Testing** – Independent unit test suites implemented using the Unity testing framework.
 - **Runtime Safety Checks** – Support for AddressSanitizer and UndefinedBehaviorSanitizer.
@@ -44,7 +45,9 @@ The implementation emphasizes understanding and applying low-level programming c
 - **Page Replacement Algorithms** – FIFO and LRU page replacement policies.
 - **Backing Store** – Simulated storage for pages that are not currently resident in physical memory.
 - **Performance Analysis** – Translation statistics, TLB efficiency, page fault rates, and replacement algorithm comparisons.
-- **Interactive Terminal Interface** – Runtime monitoring, memory inspection, and step-by-step execution.
+- **Interactive Terminal Dashboard** – Real-time visualization of physical memory usage, frame allocation, TLB statistics, translation results, and system events.
+- **Step-by-Step Translation View** – Interactive visualization of the virtual-to-physical address translation process, including address decomposition, TLB lookup, page table walks, and physical address generation.
+- **Runtime Memory Inspection and Interaction** – Allows users to inspect physical memory, view frame allocation, examine translation mappings, and perform supported memory operations through the terminal interface.
 
 ## Architecture
 
@@ -64,7 +67,8 @@ The simulator is designed as a set of independent components with clearly define
 | Memory Access Validation | Validates access permissions and detects protection violations. | Planned |
 | Page Replacement Manager | Implements page replacement policies such as FIFO and LRU. | Planned |
 | Backing Store | Simulates storage for non-resident pages. | Planned |
-| Terminal Interface | Provides runtime visualization, memory inspection, and interaction with the simulator. | Planned |
+| Terminal Dashboard | Provides real-time system monitoring, physical memory visualization, TLB statistics, and translation event tracking. | Planned |
+| Step-by-Step Translation View | Visualizes the stages of virtual-to-physical address translation, including TLB lookup and page table walks. | Planned |
 
 ## Build & Test
 
@@ -113,6 +117,7 @@ make clean
 - **Debugging:** GDB
 - **Testing:** Unity testing framework
 - **Memory Analysis:** AddressSanitizer and UndefinedBehaviorSanitizer
+- **Terminal UI:** ncurses 
 
 ## Design Principles
 
@@ -157,7 +162,9 @@ The initial architecture provides a foundation for future extensions and additio
 13. Page Replacement Algorithms (FIFO and LRU).
 14. Backing Store and Page Loading.
 15. Testing and Performance Analysis.
-16. Interactive Terminal Interface.
+16. Interactive Terminal Dashboard.
+17. Step-by-Step Translation Visualization.
+18. Runtime Memory Inspection and Interaction.
 
 ## Learning Objectives
 
