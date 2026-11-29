@@ -98,6 +98,108 @@ void test_mmu_is_initialized_with_null(void)
 }
 
 
+void test_mmu_translate_info_tlb_hit(void)
+{
+    uint32_t virtual_address = (5u << PAGE_OFFSET_BITS) | 0x123u;
+    uint32_t expected_pfn = 12u;
+    uint32_t expected_flags = PTE_PRESENT | PTE_READ | PTE_WRITE;
+    uint32_t expected_physical_address = (expected_pfn * PAGE_SIZE) + 0x123u;
+
+    MMUTranslationResult result;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+    TEST_ASSERT_TRUE(tlb_insert(&tlb, 5u, expected_pfn, expected_flags));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, &result));
+
+    TEST_ASSERT_TRUE(result.success);
+    TEST_ASSERT_TRUE(result.tlb_hit);
+    TEST_ASSERT_FALSE(result.page_table_walk);
+
+    TEST_ASSERT_EQUAL_UINT32(virtual_address, result.virtual_address);
+    TEST_ASSERT_EQUAL_UINT32(expected_physical_address, result.physical_address);
+    TEST_ASSERT_EQUAL_UINT32(expected_pfn, result.physical_frame_number);
+    TEST_ASSERT_EQUAL_UINT32(expected_flags, result.flags);
+
+    TEST_ASSERT_EQUAL_UINT16(5u, result.address_parts.page_table_index);
+    TEST_ASSERT_EQUAL_UINT16(0x123u, result.address_parts.page_offset);
+}
+
+
+void test_mmu_translate_info_tlb_miss(void)
+{
+    uint32_t virtual_address = (5u << PAGE_OFFSET_BITS) | 0x123u;
+    uint32_t expected_flags = PTE_PRESENT | PTE_READ | PTE_WRITE;
+
+    MMUTranslationResult result;
+    TLBStats stats;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+    TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, expected_flags));
+
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, &result));
+
+    TEST_ASSERT_TRUE(result.success);
+    TEST_ASSERT_FALSE(result.tlb_hit);
+    TEST_ASSERT_TRUE(result.page_table_walk);
+
+    TEST_ASSERT_EQUAL_UINT32(virtual_address, result.virtual_address);
+    TEST_ASSERT_EQUAL_UINT32(expected_flags, result.flags);
+    TEST_ASSERT_EQUAL_UINT32(0x123u, result.address_parts.page_offset);
+    TEST_ASSERT_EQUAL_UINT32(result.physical_frame_number * PAGE_SIZE + 0x123u, result.physical_address);
+
+    TEST_ASSERT_TRUE(tlb_get_stats(&tlb, &stats));
+    TEST_ASSERT_EQUAL_UINT64(0u, stats.hits);
+    TEST_ASSERT_EQUAL_UINT64(1u, stats.misses);
+}
+
+
+void test_mmu_translate_info_unmapped_page(void)
+{
+    uint32_t virtual_address = (5u << PAGE_OFFSET_BITS) | 0x123u;
+
+    MMUTranslationResult result;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+
+    // Initialize the result with non-zero values.
+    result.virtual_address = 0xFFFFFFFFu;
+    result.physical_address = 0xFFFFFFFFu;
+    result.physical_frame_number = 0xFFFFFFFFu;
+    result.flags = 0xFFFFFFFFu;
+    result.tlb_hit = true;
+    result.page_table_walk = false;
+    result.success = true;
+
+    TEST_ASSERT_FALSE(mmu_translate_info(&mmu, virtual_address, &result));
+    TEST_ASSERT_FALSE(result.success);
+    TEST_ASSERT_FALSE(result.tlb_hit);
+    TEST_ASSERT_TRUE(result.page_table_walk);
+
+    TEST_ASSERT_EQUAL_UINT32(virtual_address, result.virtual_address);
+    TEST_ASSERT_EQUAL_UINT32(0u, result.physical_address);
+    TEST_ASSERT_EQUAL_UINT32(0u, result.physical_frame_number);
+    TEST_ASSERT_EQUAL_UINT32(0u, result.flags);
+}
+
+
+void test_mmu_translate_info_with_null_result(void)
+{
+    uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+    TEST_ASSERT_FALSE(mmu_translate_info(&mmu, virtual_address, NULL));
+}
+
+
+void test_mmu_translate_info_before_init(void)
+{
+    uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
+    MMUTranslationResult result = {0};
+
+    TEST_ASSERT_FALSE(mmu_translate_info(&mmu, virtual_address, &result));
+}
+
+
 void test_mmu_translate_tlb_hit(void)
 {
     uint32_t virtual_address = (5u << PAGE_OFFSET_BITS) | 0x123u;
@@ -140,7 +242,7 @@ void test_mmu_translate_tlb_miss(void)
     // First translation: TLB Miss, followed by a page table walk.
     TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, &physical_address, &flags));
 
-    TEST_ASSERT_EQUAL_UINT32(virtual_address & PAGE_OFFSET_MASK, physical_address & PAGE_OFFSET_MASK);
+    TEST_ASSERT_EQUAL_UINT32(virtual_address & BIT_MASK(PAGE_OFFSET_BITS), physical_address & BIT_MASK(PAGE_OFFSET_BITS));
     TEST_ASSERT_EQUAL_UINT32(expected_flags, flags);
 
     TEST_ASSERT_TRUE(tlb_get_stats(&tlb, &stats));
@@ -344,6 +446,12 @@ int main(void)
     RUN_TEST(test_mmu_is_initialized_before_init);
     RUN_TEST(test_mmu_is_initialized_after_successful_init);
     RUN_TEST(test_mmu_is_initialized_with_null);
+
+    RUN_TEST(test_mmu_translate_info_tlb_hit);
+    RUN_TEST(test_mmu_translate_info_tlb_miss);
+    RUN_TEST(test_mmu_translate_info_unmapped_page);
+    RUN_TEST(test_mmu_translate_info_with_null_result);
+    RUN_TEST(test_mmu_translate_info_before_init);
 
     RUN_TEST(test_mmu_translate_tlb_hit);
     RUN_TEST(test_mmu_translate_tlb_miss);

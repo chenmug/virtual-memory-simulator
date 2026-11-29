@@ -23,6 +23,61 @@ bool mmu_init(MMU* mmu, PageTableManager* page_table_manager, TLB* tlb)
 }
 
 
+// ********** MMU TRANSLATE INFO ***********
+
+bool mmu_translate_info(MMU* mmu, uint32_t virtual_address, MMUTranslationResult* result)
+{
+    if (!mmu_is_initialized(mmu) || result == NULL)
+    {
+        return false;
+    }
+
+    *result = (MMUTranslationResult){0};
+    result->virtual_address = virtual_address;
+
+    VirtualAddressParts address_parts = virtual_address_decode(virtual_address);
+    result->address_parts = address_parts;
+
+    uint32_t virtual_page_number = virtual_address >> PAGE_OFFSET_BITS;
+    uint32_t offset = address_parts.page_offset;
+    uint32_t physical_frame_number = 0;
+    uint32_t translated_flags = 0;
+
+    // First, check whether the translation exists in the TLB
+    if (tlb_lookup(mmu->tlb, virtual_page_number, &physical_frame_number, &translated_flags))
+    {
+        result->physical_address = physical_frame_number * PAGE_SIZE + offset;
+        result->physical_frame_number = physical_frame_number;
+        result->flags = translated_flags;
+        result->tlb_hit = true;
+        result->success = true;
+
+        return true;
+    }
+
+    // TLB miss: perform a page table walk.
+    uint32_t translated_address = 0;
+    result->page_table_walk = true;
+
+    if (!page_table_manager_translate(mmu->page_table_manager, virtual_address, &translated_address, &translated_flags))
+    {
+        return false;
+    }
+
+    // Extract the physical frame number from the translated address.
+    result->physical_frame_number = translated_address / PAGE_SIZE;
+
+    // Cache the successful translation in the TLB.
+    tlb_insert(mmu->tlb, virtual_page_number, result->physical_frame_number, translated_flags);
+
+    result->physical_address = translated_address;
+    result->flags = translated_flags;
+    result->success = true;
+
+    return true;
+}
+
+
 // ************* MMU TRANSLATE *************
 
 bool mmu_translate(MMU* mmu, uint32_t virtual_address, uint32_t* physical_address, uint32_t* flags)
@@ -32,36 +87,14 @@ bool mmu_translate(MMU* mmu, uint32_t virtual_address, uint32_t* physical_addres
         return false;
     }
 
-    uint32_t virtual_page_number = virtual_address >> PAGE_OFFSET_BITS;
-    uint32_t offset = virtual_address & PAGE_OFFSET_MASK;
-    uint32_t physical_frame_number = 0;
-    uint32_t translated_flags = 0;
-
-    // First, check whether the translation exists in the TLB
-    if (tlb_lookup(mmu->tlb, virtual_page_number, &physical_frame_number, &translated_flags))
-    {
-        *physical_address = physical_frame_number * PAGE_SIZE + offset;
-        *flags = translated_flags;
-
-        return true;
-    }
-
-    // TLB miss: perform a page table walk.
-    uint32_t translated_address = 0;
-
-    if (!page_table_manager_translate(mmu->page_table_manager, virtual_address, &translated_address, &translated_flags))
+    MMUTranslationResult result;
+    if (!mmu_translate_info(mmu, virtual_address, &result))
     {
         return false;
     }
 
-    // Extract the physical frame number from the translated address.
-    physical_frame_number = translated_address / PAGE_SIZE;
-
-    // Cache the successful translation in the TLB.
-    tlb_insert(mmu->tlb, virtual_page_number, physical_frame_number, translated_flags);
-
-    *physical_address = translated_address;
-    *flags = translated_flags;
+    *physical_address = result.physical_address;
+    *flags = result.flags;
 
     return true;
 }
