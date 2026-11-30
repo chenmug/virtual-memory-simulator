@@ -539,6 +539,110 @@ void test_translate_does_not_allocate_frames(void)
 }
 
 
+void test_get_mappings_no_active_mappings(void)
+{
+    initialize_environment();
+
+    PageMapping mappings[3];
+    uint32_t count = page_table_manager_get_mappings(&manager, mappings, 3);
+
+    TEST_ASSERT_EQUAL_UINT32(0, count);
+}
+
+
+void test_get_mappings_success(void)
+{
+    initialize_environment();
+
+    uint32_t address_1 = 0x00401000u;
+    uint32_t address_2 = 0x00002000u;
+    uint32_t address_3 = 0x00001000u;
+
+    TEST_ASSERT_TRUE(page_table_manager_map_page(&manager, address_1, PTE_READ));
+    TEST_ASSERT_TRUE(page_table_manager_map_page(&manager, address_2, PTE_READ));
+    TEST_ASSERT_TRUE(page_table_manager_map_page(&manager, address_3, PTE_READ));
+
+    PageMapping mappings[3];
+
+    uint32_t count = page_table_manager_get_mappings(&manager, mappings, 3);
+
+    TEST_ASSERT_EQUAL_UINT32(3, count);
+
+    // Mappings should be returned in ascending directory/table index order.
+    TEST_ASSERT_EQUAL_UINT32(address_3, mappings[0].virtual_address);
+    TEST_ASSERT_EQUAL_UINT32(address_2, mappings[1].virtual_address);
+    TEST_ASSERT_EQUAL_UINT32(address_1, mappings[2].virtual_address);
+
+    // Verify that each mapping contains the correct physical frame number.
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        uint32_t physical_address = 0;
+        uint32_t flags = 0;
+
+        TEST_ASSERT_TRUE(page_table_manager_translate(&manager, mappings[i].virtual_address, &physical_address, &flags));
+        TEST_ASSERT_EQUAL_UINT32(physical_address / FRAME_SIZE, mappings[i].physical_frame_number);
+    }
+}
+
+
+void test_get_mappings_respects_max_capacity(void)
+{
+    initialize_environment();
+
+    TEST_ASSERT_TRUE(page_table_manager_map_page(&manager, 0x3000u, PTE_READ));
+    TEST_ASSERT_TRUE(page_table_manager_map_page(&manager, 0x1000u, PTE_READ));
+    TEST_ASSERT_TRUE(page_table_manager_map_page(&manager, 0x2000u, PTE_READ));
+
+    PageMapping mappings[3] = {0};
+
+    // Set a sentinel value to verify that the third entry remains untouched.
+    mappings[2].virtual_address = 0xDEADBEEFu;
+
+    uint32_t count = page_table_manager_get_mappings(&manager, mappings, 2);
+
+    TEST_ASSERT_EQUAL_UINT32(2, count);
+    TEST_ASSERT_EQUAL_UINT32(0x1000u, mappings[0].virtual_address);
+    TEST_ASSERT_EQUAL_UINT32(0x2000u, mappings[1].virtual_address);
+    TEST_ASSERT_EQUAL_UINT32(0xDEADBEEFu, mappings[2].virtual_address);
+}
+
+
+void test_get_mappings_null_manager(void)
+{
+    initialize_environment();
+
+    PageMapping mappings[3];
+
+    TEST_ASSERT_EQUAL_UINT32(0, page_table_manager_get_mappings(NULL, mappings, 3));
+}
+
+
+void test_get_mappings_uninitialized_manager(void)
+{
+    PageMapping mappings[3];
+
+    TEST_ASSERT_EQUAL_UINT32(0, page_table_manager_get_mappings(&manager, mappings, 3));
+}
+
+
+void test_get_mappings_null_array(void)
+{
+    initialize_environment();
+
+    TEST_ASSERT_EQUAL_UINT32(0, page_table_manager_get_mappings(&manager, NULL, 3));
+}
+
+
+void test_get_mappings_zero_capacity(void)
+{
+    initialize_environment();
+
+    PageMapping mappings[3];
+
+    TEST_ASSERT_EQUAL_UINT32(0, page_table_manager_get_mappings(&manager, mappings, 0));
+}
+
+
 
 int main(void)
 {
@@ -588,6 +692,14 @@ int main(void)
     RUN_TEST(test_translate_not_present_pte);
     RUN_TEST(test_translate_does_not_modify_output_on_failure);
     RUN_TEST(test_translate_does_not_allocate_frames);
+
+    RUN_TEST(test_get_mappings_no_active_mappings);
+    RUN_TEST(test_get_mappings_success);
+    RUN_TEST(test_get_mappings_respects_max_capacity);
+    RUN_TEST(test_get_mappings_null_manager);
+    RUN_TEST(test_get_mappings_uninitialized_manager);
+    RUN_TEST(test_get_mappings_null_array);
+    RUN_TEST(test_get_mappings_zero_capacity);
 
     return UNITY_END();
 }

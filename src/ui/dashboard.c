@@ -1,10 +1,16 @@
 #include "ui/dashboard.h"
 #include "ui/dashboard_components.h"
 #include "ui/dashboard_panels.h"
+#include "ui/mapping_selector.h"
+#include "core/page_table_entry.h"
+#include "core/physical_memory.h"
+#include "core/page_table_manager.h"
 
 #include <stddef.h>
 #include <string.h>
 #include <ncurses.h>
+#include <stdlib.h>
+#include <stdio.h>
 
 
 // **************** MACROS *****************
@@ -22,7 +28,6 @@
 #define PANEL_GAP           1
 #define PANEL_MARGIN        2
 #define HORIZONTAL_GAP      2
-
 
 
 
@@ -173,7 +178,7 @@ static bool create_dashboard_windows(DashboardWindows* windows)
 
 // ************** DRAW DASHBOARD LAYOUT ****************
 
-static void draw_dashboard_layout(DashboardWindows* windows, PhysicalMemory* physical_memory, TLB* tlb, const EventLog* event_log)
+static void draw_dashboard_layout(DashboardWindows* windows, PhysicalMemory* physical_memory, TLB* tlb, const EventLog* event_log, const MMUTranslationResult* last_translation)
 {
     if (windows == NULL)
     {
@@ -227,7 +232,7 @@ static void draw_dashboard_layout(DashboardWindows* windows, PhysicalMemory* phy
     draw_system_statistics(windows->system_stats, physical_memory);
     draw_tlb_statistics(windows->tlb_stats, tlb);
     draw_memory_map(windows->memory_map, physical_memory);
-    draw_last_translation(windows->last_translation, NULL);
+    draw_last_translation(windows->last_translation, last_translation);
     draw_event_log(windows->event_log, event_log);
     draw_controls(windows->commands);
 
@@ -242,6 +247,189 @@ static void draw_dashboard_layout(DashboardWindows* windows, PhysicalMemory* phy
 
     // Update the physical terminal screen.
     doupdate();
+}
+
+
+// ******* SHOW MANUAL ADDRESS POPUP ********
+
+static bool show_manual_address_popup(WINDOW* popup, uint32_t* virtual_address, const char* title)
+{
+    char input[9] = {0};
+
+    werase(popup);
+    box(popup, 0, 0);
+
+    mvwprintw(popup, 1, 20, " %s ", title);
+    mvwhline(popup, 2, 1, ACS_HLINE, getmaxx(popup) - 2);
+    mvwprintw(popup, 4, 3, "Enter Virtual Address (Hex):");
+    mvwprintw(popup, 5, 3, "0x");
+    mvwprintw(popup, 8, 3, "[ENTER] Confirm");
+
+    wrefresh(popup);
+
+    echo();
+    wmove(popup, 5, 5);
+
+    int input_status = wgetnstr(popup, input, 8);
+
+    noecho();
+
+    if (input_status == ERR || input[0] == '\0')
+    {
+        return false;
+    }
+
+    char* end_pointer;
+    unsigned long value = strtoul(input, &end_pointer, 16);
+
+    if (*end_pointer != '\0' || value > UINT32_MAX)
+    {
+        return false;
+    }
+
+    *virtual_address = (uint32_t)value;
+
+    return true;
+}
+
+
+// ******** TRANSLATION INPUT POPUP *********
+
+static bool show_translation_popup(MMU* mmu, uint32_t* virtual_address)
+{
+    if (mmu == NULL || mmu->page_table_manager == NULL || virtual_address == NULL)
+    {
+        return false;
+    }
+
+    const int popup_height = 14;
+    const int popup_width = 60;
+
+    int start_y = (LINES - popup_height) / 2;
+    int start_x = (COLS - popup_width) / 2;
+
+    WINDOW* popup = newwin(popup_height, popup_width, start_y, start_x);
+
+    if (popup == NULL)
+    {
+        return false;
+    }
+
+    keypad(popup, TRUE);
+    box(popup, 0, 0);
+
+    mvwprintw(popup, 1, 15, " VIRTUAL ADDRESS TRANSLATION ");
+    mvwhline(popup, 2, 1, ACS_HLINE, popup_width - 2);
+
+    mvwprintw(popup, 4, 3, "Select how to provide a virtual address:");
+    mvwprintw(popup, 6, 3, "[1] Select from existing mappings");
+    mvwprintw(popup, 8, 3, "[2] Enter a virtual address manually");
+    mvwprintw(popup, 11, 3, "[Q] Cancel");
+
+    wrefresh(popup);
+
+    int key = wgetch(popup);
+    bool selected = false;
+
+    switch (key)
+    {
+        case '1':
+        {
+            werase(popup);
+            box(popup, 0, 0);
+
+            selected = show_mapping_selector(popup, mmu->page_table_manager, virtual_address, "Select a virtual address to translate:");
+            break;
+        }
+
+        case '2':
+        {
+            selected = show_manual_address_popup(popup, virtual_address, "TRANSLATE ADDRESS");
+            break;
+        }
+
+        case 'q':
+        case 'Q':
+            break;
+
+        default:
+            break;
+    }
+
+    delwin(popup);
+    touchwin(stdscr);
+    refresh();
+
+    return selected;
+}
+
+
+// ************ SHOW MAP POPUP ************
+
+static bool show_map_popup(uint32_t* virtual_address)
+{
+    if (virtual_address == NULL)
+    {
+        return false;
+    }
+
+    const int popup_height = 14;
+    const int popup_width = 60;
+
+    int start_y = (LINES - popup_height) / 2;
+    int start_x = (COLS - popup_width) / 2;
+
+    WINDOW* popup = newwin(popup_height, popup_width, start_y, start_x);
+
+    if (popup == NULL)
+    {
+        return false;
+    }
+
+    keypad(popup, TRUE);
+
+    bool selected = show_manual_address_popup(popup,virtual_address,"MAP VIRTUAL PAGE");
+
+    delwin(popup);
+    touchwin(stdscr);
+    refresh();
+
+    return selected;
+}
+
+
+// ************ SHOW UNMAP POPUP ************
+
+static bool show_unmap_popup(MMU* mmu, uint32_t* virtual_address)
+{
+    if (mmu == NULL || mmu->page_table_manager == NULL || virtual_address == NULL)
+    {
+        return false;
+    }
+
+    const int popup_height = 14;
+    const int popup_width = 60;
+
+    int start_y = (LINES - popup_height) / 2;
+    int start_x = (COLS - popup_width) / 2;
+
+    WINDOW* popup = newwin(popup_height, popup_width, start_y, start_x);
+
+    if (popup == NULL)
+    {
+        return false;
+    }
+
+    box(popup, 0, 0);
+    mvwprintw(popup, 0, 20, " UNMAP PAGE ");
+
+    bool selected = show_mapping_selector(popup, mmu->page_table_manager, virtual_address, "Select a virtual page to unmap:");
+
+    delwin(popup);
+    touchwin(stdscr);
+    refresh();
+
+    return selected;
 }
 
 
@@ -287,15 +475,77 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
         return;
     }
 
-    // Draw the dashboard layout
-    draw_dashboard_layout(&windows, physical_memory, tlb, &event_log);
+    MMUTranslationResult last_translation = {0};
+    bool has_translation = false;
+    bool running = true;
 
-    // Wait for user input
-    getch();
+    // Main dashboard event loop
+    while (running)
+    {
+        if (has_translation)
+        {
+            draw_dashboard_layout(&windows, physical_memory, tlb, &event_log, &last_translation);
+        }
+        else
+        {
+            draw_dashboard_layout(&windows, physical_memory, tlb, &event_log, NULL);
+        }
+
+        int key = getch(); // Wait for user input
+
+        switch (key)
+        {
+            case 'a':
+            case 'A':
+            {
+                uint32_t virtual_address;
+                if (show_map_popup(&virtual_address))
+                {
+                    uint32_t flags = PTE_PRESENT | PTE_READ | PTE_WRITE;
+                    mmu_map_page(mmu, virtual_address, flags);
+                }
+
+                break;
+            }
+
+            case 'u':
+            case 'U':
+            {
+                uint32_t virtual_address;
+                if (show_unmap_popup(mmu, &virtual_address))
+                {
+                    mmu_unmap_page(mmu, virtual_address);
+                }
+
+                break;
+            }
+            
+            case 't':
+            case 'T':
+            {
+                uint32_t virtual_address;
+                if (show_translation_popup(mmu, &virtual_address))
+                {
+                    if (mmu_translate_info(mmu, virtual_address, &last_translation))
+                    {
+                        has_translation = true;
+                    }
+                }
+
+                break;
+            }
+            
+            case 'q':
+            case 'Q':
+                running = false;
+                break;
+
+            default:
+                break;
+        }
+    }
 
     // Release dashboard windows
     destroy_dashboard_windows(&windows);
-
-    // Restore terminal settings
-    endwin();
+    endwin(); // Restore terminal settings
 }

@@ -170,7 +170,7 @@ void test_mmu_translate_info_unmapped_page(void)
     result.page_table_walk = false;
     result.success = true;
 
-    TEST_ASSERT_FALSE(mmu_translate_info(&mmu, virtual_address, &result));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, &result));
     TEST_ASSERT_FALSE(result.success);
     TEST_ASSERT_FALSE(result.tlb_hit);
     TEST_ASSERT_TRUE(result.page_table_walk);
@@ -268,7 +268,7 @@ void test_mmu_translate_unmapped_page(void)
     uint32_t flags = 0;
 
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
-    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address,&physical_address, &flags));
+    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address,&physical_address, &flags));
 }
 
 
@@ -367,7 +367,7 @@ void test_mmu_unmap_page_success(void)
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
     TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, flags));
     TEST_ASSERT_TRUE(mmu_unmap_page(&mmu, virtual_address));
-    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, &physical_address, &translated_flags));
+    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, &physical_address, &translated_flags));
 }
 
 

@@ -61,7 +61,8 @@ bool mmu_translate_info(MMU* mmu, uint32_t virtual_address, MMUTranslationResult
 
     if (!page_table_manager_translate(mmu->page_table_manager, virtual_address, &translated_address, &translated_flags))
     {
-        return false;
+        result->success = false;
+        return true;
     }
 
     // Extract the physical frame number from the translated address.

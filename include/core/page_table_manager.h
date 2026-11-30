@@ -27,6 +27,12 @@
 #include <stdbool.h>  // For bool
 
 
+// ************** MACROS ***************
+
+#define PAGE_DIRECTORY_SHIFT  22u
+#define PAGE_TABLE_SHIFT      12u
+
+
 /**
  * @brief Represents the page table manager.
  *
@@ -42,6 +48,20 @@ typedef struct
     PhysicalMemory* physical_memory;
 
 } PageTableManager;
+
+
+/**
+ * @brief Represents an active virtual-to-physical page mapping.
+ *
+ * Stores the virtual address identifying the beginning of a mapped page and the physical frame number assigned to that page.
+ * This structure is used to retrieve and display active page mappings managed by the Page Table Manager.
+ */
+typedef struct
+{
+    uint32_t virtual_address;
+    uint32_t physical_frame_number;
+
+} PageMapping;
 
 
 /**
@@ -163,6 +183,28 @@ bool page_table_manager_translate(PageTableManager* manager, uint32_t virtual_ad
  * @return true if the manager and its referenced components are valid, false otherwise.
  */
 bool page_table_manager_is_initialized(const PageTableManager* manager);
+
+
+/**
+ * @brief Retrieves the active virtual-to-physical page mappings.
+ *
+ * Traverses the Page Directory and its existing Page Tables to locate all Page Table Entries (PTEs) marked as present.
+ *
+ * For each active mapping, the function extracts:
+ * - The virtual page address reconstructed from the Page Directory Index and Page Table Index.
+ * - The physical frame number stored in the corresponding PTE.
+ *
+ * The retrieved mappings are stored in the caller-provided array.
+ * The function stops when either all active mappings have been retrieved or the maximum array capacity is reached.
+ *
+ * @param manager Pointer to an initialized PageTableManager.
+ * @param mappings Output array receiving the active page mappings.
+ * @param max_mappings Maximum number of mappings that can be stored in the output array.
+ *
+ * @return Number of mappings successfully retrieved.
+ *         Returns 0 if the manager is invalid, the output array is NULL, max_mappings is 0, or no active mappings are found.
+ */
+uint32_t page_table_manager_get_mappings(const PageTableManager* manager, PageMapping* mappings, uint32_t max_mappings);
 
 
 #endif /* PAGE_TABLE_MANAGER_H */

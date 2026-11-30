@@ -31,7 +31,7 @@ void draw_system_statistics(WINDOW* window, PhysicalMemory* physical_memory)
         return;
     }
 
-    // Calculate physical memory utilization.
+    // Calculate physical memory utilization
     double usage_percentage = 0.0;
 
     if (stats.allocated_frames + stats.free_frames > 0)
@@ -39,22 +39,22 @@ void draw_system_statistics(WINDOW* window, PhysicalMemory* physical_memory)
         usage_percentage = (double)stats.allocated_frames / (stats.allocated_frames + stats.free_frames) * 100.0;
     }
 
-    // Draw panel border and title.
+    // Draw panel border and title
     draw_panel(window, "SYSTEM STATISTICS");
 
-    // Physical memory information.
+    // Physical memory information
     mvwprintw(window, 2, 2, "Physical Memory : 1 MB");
     mvwprintw(window, 3, 2, "Frame Size      : 4 KB");
     mvwprintw(window, 4, 2, "Total Frames    : %u", FRAME_COUNT);
 
-    // Frame allocation information.
+    // Frame allocation information
     mvwprintw(window, 6, 2, "Allocated Frames: %u", stats.allocated_frames);
     mvwprintw(window, 7, 2, "Free Frames     : %u", stats.free_frames);
 
-    // Memory utilization.
+    // Memory utilization
     mvwprintw(window, 8, 2, "Memory Usage    : %.1f%%", usage_percentage);
 
-    // Draw memory utilization progress bar.
+    // Draw memory utilization progress bar
     if (height > 10 && width > 12)
     {
         draw_progress_bar(window, 10, 2, width - 4, usage_percentage);
@@ -86,7 +86,7 @@ void draw_tlb_statistics(WINDOW* window, TLB* tlb)
         return;
     }
 
-    // Calculate total lookups and hit rate.
+    // Calculate total lookups and hit rate
     uint64_t total_lookups = stats.hits + stats.misses;
 
     double hit_rate = 0.0;
@@ -96,21 +96,21 @@ void draw_tlb_statistics(WINDOW* window, TLB* tlb)
         hit_rate = (double)stats.hits / (double)total_lookups * 100.0;
     }
 
-    // Draw panel border and title.
+    // Draw panel border and title
     draw_panel(window, "TLB STATISTICS");
 
-    // TLB information.
+    // TLB information
     mvwprintw(window, 2, 2, "Capacity : %u entries", TLB_CAPACITY);
 
-    // Cache statistics.
+    // Cache statistics
     mvwprintw(window, 4, 2, "Hits     : %llu", (unsigned long long)stats.hits);
     mvwprintw(window, 5, 2, "Misses   : %llu", (unsigned long long)stats.misses);
     mvwprintw(window, 7, 2, "Total Lookups: %llu", (unsigned long long)total_lookups);
 
-    // TLB hit rate.
+    // TLB hit rate
     mvwprintw(window, 8, 2, "Hit Rate : %.1f%%", hit_rate);
 
-    // Draw hit rate progress bar.
+    // Draw hit rate progress bar
     if (height > 10 && width > 12)
     {
         draw_progress_bar(window, 10, 2, width - 4, hit_rate);
@@ -205,10 +205,14 @@ void draw_last_translation(WINDOW* window, const MMUTranslationResult* result)
         return;
     }
 
+    mvwhline(window, 2, 2, ' ', width - 4);
+
     // Display virtual address
     mvwprintw(window, 2, 2, "Virtual Address : 0x%08X", result->virtual_address);
 
     // Display physical address
+    mvwhline(window, 3, 2, ' ', width - 4);
+
     if (result->success)
     {
         mvwprintw(window, 3, 2, "Physical Address: 0x%08X", result->physical_address);
@@ -224,6 +228,8 @@ void draw_last_translation(WINDOW* window, const MMUTranslationResult* result)
     mvwprintw(window, 7, 2, "Page Offset          : %u", result->address_parts.page_offset);
 
     // Display physical frame number
+    mvwhline(window, 8, 2, ' ', width - 4);
+
     if (result->success)
     {
         mvwprintw(window, 8, 2, "Physical Frame Number: %u", result->physical_frame_number);
@@ -235,9 +241,8 @@ void draw_last_translation(WINDOW* window, const MMUTranslationResult* result)
 
     // Display TLB lookup result, page table walk status and translation status
     mvwprintw(window, 9, 2, "TLB Status            : %s", result->tlb_hit ? "HIT" : "MISS");
-    mvwprintw(window, 10, 2, "Page Table Walk       : %s", result->page_table_walk ? "YES" : "NO");
+    mvwprintw(window, 10, 2, "Page Table Walk       : %-3s", result->page_table_walk ? "YES" : "NO");
     mvwprintw(window, 11, 2, "Translation Status    : %s", result->success ? "SUCCESS" : "FAILURE");
-
 }
 
 
@@ -288,7 +293,6 @@ void draw_event_log(WINDOW* window, const EventLog* log)
         }
 
         struct tm* time_info = localtime(&event->timestamp);
-
         char timestamp[20] = {0};
 
         if (time_info != NULL)
@@ -321,9 +325,9 @@ void draw_controls(WINDOW* window)
     }
 
     // Display available keyboard shortcuts
-    mvwprintw(window, 2, 20, "[T] Translate");
-    mvwprintw(window, 2, 62, "[M] Memory Map");
-    mvwprintw(window, 2, 102, "[S] Statistics");
-    mvwprintw(window, 2, 142, "[V] View Translation");
-    mvwprintw(window, 2, 192, "[Q] Quit");
+    mvwprintw(window, 2, 15, "[A] Add Map");
+    mvwprintw(window, 2, 55, "[U] Unmap");
+    mvwprintw(window, 2, 95, "[T] Translate");
+    mvwprintw(window, 2, 140, "[V] View Translation");
+    mvwprintw(window, 2, 185, "[Q] Quit");
 }

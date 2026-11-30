@@ -168,3 +168,47 @@ bool page_table_manager_is_initialized(const PageTableManager* manager)
            manager->physical_memory->memory != NULL &&
            manager->physical_memory->frame_bitmap != NULL;
 }
+
+
+// ****** PAGE TABLE MANAGER GET MAPPINGS *******
+
+uint32_t page_table_manager_get_mappings(const PageTableManager* manager, PageMapping* mappings, uint32_t max_mappings)
+{
+    if (!page_table_manager_is_initialized(manager) || mappings == NULL || max_mappings == 0)
+    {
+        return 0;
+    }
+
+    uint32_t mapping_count = 0;
+
+    for (size_t directory_index = 0; directory_index < PAGE_DIRECTORY_ENTRIES; ++directory_index)
+    {
+        PageTable* page_table = page_directory_get_table(manager->page_directory, (uint16_t)directory_index);
+        
+        if (page_table == NULL)
+        {
+            continue;
+        }
+
+        for (size_t table_index = 0; table_index < PAGE_TABLE_ENTRIES; ++table_index)
+        {
+            PageTableEntry* pte = page_table_get_entry(page_table, (uint16_t)table_index);
+
+            if (pte == NULL || !pte_is_present(*pte))
+            {
+                continue;
+            }
+
+            mappings[mapping_count].virtual_address = (directory_index << PAGE_DIRECTORY_SHIFT) | (table_index << PAGE_TABLE_SHIFT);
+            mappings[mapping_count].physical_frame_number = pte_get_frame_number(*pte);
+
+            mapping_count++;
+            if (mapping_count == max_mappings)
+            {
+                return mapping_count;
+            }
+        }
+    }
+
+    return mapping_count;
+}
