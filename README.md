@@ -6,7 +6,7 @@ The project focuses on low-level systems programming, explicit memory representa
 
 **Status:** In Development
 
-**Current Progress:** Physical Memory Manager, Virtual Address Decoder, Page Table Entry, Page Table, Page Directory, Page Table Manager, Translation Lookaside Buffer (TLB), and Memory Management Unit (MMU) implemented, each with an independent unit test suite. A modular ncurses-based terminal UI infrastructure has also been created, including dashboard panels for system statistics, physical memory visualization, TLB statistics, translation details, and event logging. Interactive functionality and integration with simulator operations are currently in development.
+**Current Progress:** Physical Memory Manager, Virtual Address Decoder, Page Table Entry, Page Table, Page Directory, Page Table Manager, Translation Lookaside Buffer (TLB), and Memory Management Unit (MMU) implemented, each with an independent unit test suite. A modular ncurses-based terminal dashboard is also implemented, featuring system statistics, physical memory visualization, TLB statistics, translation details, and interactive controls for mapping, unmapping, and translating virtual addresses. Event logging infrastructure is in place, with integration into simulator operations still in development.
 
 ## Project Overview
 
