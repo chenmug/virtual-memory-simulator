@@ -12,6 +12,21 @@ INCLUDE_DIR = include
 UNITY_DIR = external/Unity/src
 BUILD_DIR = build
 
+# ncurses flags
+NCURSES_CFLAGS = $(shell pkg-config --cflags ncursesw)
+NCURSES_LIBS = $(shell pkg-config --libs ncursesw)
+
+
+# Core sources
+CORE_SOURCES = $(wildcard src/core/*.c)
+
+# UI sources
+UI_SOURCES = $(wildcard src/ui/*.c)
+
+# Simulator
+SIMULATOR = $(BUILD_DIR)/virtual_memory_simulator
+SIMULATOR_SOURCES = $(CORE_SOURCES) $(UI_SOURCES)
+
 
 # Test sources
 PHYSICAL_MEMORY_TEST_SOURCES = tests/test_physical_memory.c \
@@ -138,6 +153,15 @@ $(MMU_TEST): $(MMU_TEST_SOURCES) | $(BUILD_DIR)
 	@$(CC) $(CFLAGS) -I$(INCLUDE_DIR) -I$(UNITY_DIR) $(MMU_TEST_SOURCES) -o $@
 
 
+# Build Virtual Memory Simulator
+$(SIMULATOR): $(SIMULATOR_SOURCES) | $(BUILD_DIR)
+	@echo "BUILDING VIRTUAL MEMORY SIMULATOR..."
+	@$(CC) $(CFLAGS) $(NCURSES_CFLAGS) \
+		-I$(INCLUDE_DIR) \
+		$(SIMULATOR_SOURCES) \
+		-o $@ \
+		$(NCURSES_LIBS)
+
 
 # Build and run all tests
 test: $(TEST_EXECUTABLES)
@@ -166,9 +190,18 @@ sanitize: clean $(TEST_EXECUTABLES)
 	@./$(MMU_TEST)
 
 
+# Build simulator
+simulator: $(SIMULATOR)
+
+
+# Build and run simulator
+run: $(SIMULATOR)
+	@./$(SIMULATOR)
+
+
 # Clean build files
 clean:
 	@echo "CLEANING BUILD FILES..."
 	@rm -rf $(BUILD_DIR)
 
-.PHONY: test sanitize clean
+.PHONY: test sanitize simulator run clean
