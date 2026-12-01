@@ -2,9 +2,11 @@
 #include "ui/dashboard_components.h"
 #include "ui/dashboard_panels.h"
 #include "ui/mapping_selector.h"
+#include "ui/event_log.h"
 #include "core/page_table_entry.h"
 #include "core/physical_memory.h"
 #include "core/page_table_manager.h"
+#include "core/tlb.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -449,7 +451,6 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
 
     // Initialize the event log
     EventLog event_log = {0};
-
     if (!event_log_init(&event_log))
     {
         return;
@@ -478,6 +479,7 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
     MMUTranslationResult last_translation = {0};
     bool has_translation = false;
     bool running = true;
+    char message[128];
 
     // Main dashboard event loop
     while (running)
@@ -502,7 +504,17 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
                 if (show_map_popup(&virtual_address))
                 {
                     uint32_t flags = PTE_PRESENT | PTE_READ | PTE_WRITE;
-                    mmu_map_page(mmu, virtual_address, flags);
+                    
+                    if (mmu_map_page(mmu, virtual_address, flags))
+                    {
+                        snprintf(message, sizeof(message), "Mapped VA 0x%08X", virtual_address);
+                        event_log_add(&event_log, EVENT_PAGE_MAPPED, message);
+                    }
+                    else
+                    {
+                        snprintf(message, sizeof(message), "Failed to map VA 0x%08X", virtual_address);
+                        event_log_add(&event_log, EVENT_PAGE_MAP_FAILED, message);
+                    }
                 }
 
                 break;
@@ -514,7 +526,16 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
                 uint32_t virtual_address;
                 if (show_unmap_popup(mmu, &virtual_address))
                 {
-                    mmu_unmap_page(mmu, virtual_address);
+                    if (mmu_unmap_page(mmu, virtual_address))
+                    {
+                        snprintf(message, sizeof(message), "Unmapped VA 0x%08X", virtual_address);
+                        event_log_add(&event_log, EVENT_PAGE_UNMAPPED, message);
+                    }
+                    else
+                    {
+                        snprintf(message, sizeof(message), "Failed to unmap VA 0x%08X", virtual_address);
+                        event_log_add(&event_log, EVENT_PAGE_UNMAP_FAILED, message);
+                    }
                 }
 
                 break;
@@ -526,9 +547,31 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
                 uint32_t virtual_address;
                 if (show_translation_popup(mmu, &virtual_address))
                 {
-                    if (mmu_translate_info(mmu, virtual_address, &last_translation))
+
+                    if (mmu_translate_info(mmu, virtual_address, &last_translation) && last_translation.success)
                     {
+                        snprintf(message, sizeof(message), "Successfully translated VA 0x%08X", virtual_address);
+                        event_log_add(&event_log, EVENT_TRANSLATION_SUCCESS, message);
+                        
                         has_translation = true;
+
+                        if (last_translation.tlb_hit)
+                        {
+                            snprintf(message, sizeof(message), "TLB Hit VA 0x%08X", virtual_address);
+                            event_log_add(&event_log, EVENT_TLB_HIT, message);
+                        }
+                        else
+                        {
+                            snprintf(message, sizeof(message), "TLB Miss VA 0x%08X", virtual_address);
+                            event_log_add(&event_log, EVENT_TLB_MISS, message);
+                        }
+                    }
+                    else
+                    {
+                        has_translation = false;
+
+                        snprintf(message, sizeof(message), "Failed to translate VA 0x%08X", virtual_address);
+                        event_log_add(&event_log, EVENT_TRANSLATION_FAILED, message);
                     }
                 }
 
