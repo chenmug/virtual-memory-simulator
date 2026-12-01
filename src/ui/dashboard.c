@@ -3,6 +3,7 @@
 #include "ui/dashboard_panels.h"
 #include "ui/mapping_selector.h"
 #include "ui/event_log.h"
+#include "ui/translation_view.h"
 #include "core/page_table_entry.h"
 #include "core/physical_memory.h"
 #include "core/page_table_manager.h"
@@ -295,6 +296,56 @@ static bool show_manual_address_popup(WINDOW* popup, uint32_t* virtual_address, 
 }
 
 
+// ********* SHOW PAGE OFFSET POPUP *********
+
+static bool show_page_offset_popup(WINDOW* popup, uint32_t page_base_address, uint32_t* virtual_address)
+{
+    if (popup == NULL || virtual_address == NULL)
+    {
+        return false;
+    }
+
+    char input[4] = {0};
+
+    werase(popup);
+    box(popup, 0, 0);
+
+    mvwprintw(popup, 1, 15, " SELECT PAGE OFFSET ");
+    mvwhline(popup, 2, 1, ACS_HLINE, getmaxx(popup) - 2);
+
+    mvwprintw(popup, 4, 3, "Selected Page: 0x%08X", (unsigned int)page_base_address);
+    mvwprintw(popup, 6, 3, "Enter Offset (Hex, 000-FFF):");
+    mvwprintw(popup, 7, 3, "0x");
+    mvwprintw(popup, 10, 3, "[ENTER] Confirm");
+
+    wrefresh(popup);
+
+    echo();
+    wmove(popup, 7, 5);
+
+    int input_status = wgetnstr(popup, input, 3);
+
+    noecho();
+
+    if (input_status == ERR || input[0] == '\0')
+    {
+        return false;
+    }
+
+    char* end_pointer;
+    unsigned long offset = strtoul(input, &end_pointer, 16);
+
+    if (*end_pointer != '\0' || offset > BIT_MASK(PAGE_OFFSET_BITS))
+    {
+        return false;
+    }
+
+    *virtual_address = page_base_address | (uint32_t)offset;
+
+    return true;
+}
+
+
 // ******** TRANSLATION INPUT POPUP *********
 
 static bool show_translation_popup(MMU* mmu, uint32_t* virtual_address)
@@ -324,7 +375,7 @@ static bool show_translation_popup(MMU* mmu, uint32_t* virtual_address)
     mvwhline(popup, 2, 1, ACS_HLINE, popup_width - 2);
 
     mvwprintw(popup, 4, 3, "Select how to provide a virtual address:");
-    mvwprintw(popup, 6, 3, "[1] Select from existing mappings");
+    mvwprintw(popup, 6, 3, "[1] Select a mapped page (page-aligned address)");
     mvwprintw(popup, 8, 3, "[2] Enter a virtual address manually");
     mvwprintw(popup, 11, 3, "[Q] Cancel");
 
@@ -337,10 +388,16 @@ static bool show_translation_popup(MMU* mmu, uint32_t* virtual_address)
     {
         case '1':
         {
+            uint32_t page_base_address;
+
             werase(popup);
             box(popup, 0, 0);
 
-            selected = show_mapping_selector(popup, mmu->page_table_manager, virtual_address, "Select a virtual address to translate:");
+            if (show_mapping_selector(popup, mmu->page_table_manager, &page_base_address, "Select a virtual page to translate:"))
+            {
+                selected = show_page_offset_popup(popup, page_base_address, virtual_address);
+            }
+
             break;
         }
 
@@ -524,6 +581,7 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
             case 'U':
             {
                 uint32_t virtual_address;
+
                 if (show_unmap_popup(mmu, &virtual_address))
                 {
                     if (mmu_unmap_page(mmu, virtual_address))
@@ -549,7 +607,7 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
                 {
 
                     if (mmu_translate_info(mmu, virtual_address, &last_translation) && last_translation.success)
-                    {
+                    {   
                         snprintf(message, sizeof(message), "Successfully translated VA 0x%08X", virtual_address);
                         event_log_add(&event_log, EVENT_TRANSLATION_SUCCESS, message);
                         
@@ -573,6 +631,21 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
                         snprintf(message, sizeof(message), "Failed to translate VA 0x%08X", virtual_address);
                         event_log_add(&event_log, EVENT_TRANSLATION_FAILED, message);
                     }
+                }
+
+                break;
+            }
+
+            case 'v':
+            case 'V':
+            {
+                if (has_translation)
+                {
+                    translation_view_show(&last_translation);
+                }
+                else
+                {
+                    translation_view_show(NULL);
                 }
 
                 break;

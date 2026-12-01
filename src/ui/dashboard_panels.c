@@ -199,6 +199,12 @@ void draw_last_translation(WINDOW* window, const MMUTranslationResult* result)
         return;
     }
 
+    // Clear previous translation data 
+    for (int row = 2; row < height - 1; row++)
+    {
+        mvwhline(window, row, 2, ' ', width - 4);
+    }
+
     if (result == NULL)
     {
         mvwprintw(window, 2, 2, "No translation performed yet.");
