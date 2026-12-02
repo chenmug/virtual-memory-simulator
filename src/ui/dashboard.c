@@ -636,14 +636,14 @@ static bool show_unmap_popup(MMU* mmu, uint32_t* virtual_address)
 
 // ************* DASHBOARD RUN **************
 
-void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
+void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb, PageFaultHandler* page_fault_handler)
 {
-    if (mmu == NULL || physical_memory == NULL || tlb == NULL)
+    if (mmu == NULL || physical_memory == NULL || tlb == NULL || page_fault_handler == NULL)
     {
         return;
     }
 
-    if (!mmu_is_initialized(mmu) || !tlb_is_initialized(tlb))
+    if (!mmu_is_initialized(mmu) || !tlb_is_initialized(tlb) || !page_fault_handler_is_initialized(page_fault_handler))
     {
         return;
     }
@@ -746,12 +746,47 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
             {
                 uint32_t virtual_address;
                 MemoryAccessType access_type;
+
                 if (show_translation_popup(mmu, &virtual_address, &access_type))
                 {
                     if (mmu_translate_info(mmu, virtual_address, access_type, &last_translation))
                     {
                         has_translation = true;
 
+                        // Handle page faults
+                        if (last_translation.status == MMU_TRANSLATION_PAGE_FAULT)
+                        {
+                            MMUTranslationResult fault = last_translation;
+                            snprintf(message, sizeof(message), "Page Fault detected at VA 0x%08X", virtual_address);
+                            event_log_add(&event_log, EVENT_PAGE_FAULT_DETECTED, message);
+
+                            PageFaultHandlerStatus handler_status = page_fault_handler_handle(page_fault_handler, &fault);
+
+                            if (handler_status == PAGE_FAULT_HANDLER_RESOLVED)
+                            {
+                                snprintf(message, sizeof(message), "Page Fault resolved at VA 0x%08X", virtual_address);
+                                event_log_add(&event_log, EVENT_PAGE_FAULT_RESOLVED, message);
+
+                                // Retry the original translation.
+                                if (!mmu_translate_info(mmu, virtual_address, access_type, &last_translation))
+                                {
+                                    has_translation = false;
+
+                                    snprintf(message, sizeof(message), "Failed to retry translation for VA 0x%08X", virtual_address);
+                                    event_log_add(&event_log, EVENT_TRANSLATION_FAILED, message);
+                                    break;
+                                }
+                            }
+                            else
+                            {
+                                last_translation = fault;
+
+                                snprintf(message, sizeof(message), "Page Fault handling failed for VA 0x%08X", virtual_address);
+                                event_log_add(&event_log, EVENT_PAGE_FAULT_HANDLING_FAILED, message);
+                            }
+                        }
+
+                        // Log the final translation result
                         switch (last_translation.status)
                         {
                             case MMU_TRANSLATION_SUCCESS:
@@ -763,8 +798,7 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
 
                             case MMU_TRANSLATION_PAGE_FAULT:
                             {
-                                snprintf(message, sizeof(message), "Page Fault at VA 0x%08X", virtual_address);
-                                event_log_add(&event_log, EVENT_TRANSLATION_FAILED, message);
+                                // The fault could not be resolved
                                 break;
                             }
 
@@ -776,6 +810,7 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
                             }
                         }
 
+                        // Log TLB statistics only after successful translation
                         if (last_translation.status == MMU_TRANSLATION_SUCCESS)
                         {
                             if (last_translation.tlb_hit)

@@ -3,6 +3,7 @@
 #include "core/page_table_manager.h"
 #include "core/tlb.h"
 #include "core/mmu.h"
+#include "core/page_fault_handler.h"
 #include "ui/dashboard.h"
 
 #include <ncurses.h>
@@ -24,6 +25,7 @@
  * - PageDirectory owns the PageTables it creates.
  * - PageTableManager references PhysicalMemory and PageDirectory, but does not own them.
  * - MMU references PageTableManager and TLB, but does not own them.
+ * - PageFaultHandler references the MMU, but does not own it.
  * - TLB uses a fixed-size internal array and requires no dynamic cleanup.
  *
  * The initialization flags track which dynamically allocated components have been successfully 
@@ -36,6 +38,7 @@ typedef struct
     PageTableManager page_table_manager;
     TLB tlb;
     MMU mmu;
+    PageFaultHandler page_fault_handler;
     bool physical_memory_initialized;
     bool page_directory_initialized;
 
@@ -100,6 +103,11 @@ static bool simulator_init(Simulator* simulator)
         return false;
     }
 
+    if (!page_fault_handler_init(&simulator->page_fault_handler, &simulator->mmu))
+    {
+        return false;
+    }
+
     return true;
 }
 
@@ -147,7 +155,7 @@ int main(void)
         return EXIT_FAILURE;
     }
 
-    dashboard_run(&simulator.mmu, &simulator.physical_memory, &simulator.tlb);
+    dashboard_run(&simulator.mmu, &simulator.physical_memory, &simulator.tlb, &simulator.page_fault_handler);
     simulator_destroy(&simulator); // Release simulator resources
 
     return EXIT_SUCCESS;
