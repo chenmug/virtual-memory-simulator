@@ -346,11 +346,143 @@ static bool show_page_offset_popup(WINDOW* popup, uint32_t page_base_address, ui
 }
 
 
+// ***** SHOW PAGE PERMISSIONS POPUP ******
+
+static bool show_page_permissions_popup(WINDOW* popup, uint32_t* flags)
+{
+    if (popup == NULL || flags == NULL)
+    {
+        return false;
+    }
+
+    keypad(popup, TRUE);
+
+    bool read_enabled = false;
+    bool write_enabled = false;
+    bool execute_enabled = false;
+    bool confirmed = false;
+    bool running = true;
+
+    while (running)
+    {
+        werase(popup);
+        box(popup, 0, 0);
+
+        mvwprintw(popup, 1, 12, " SELECT PAGE PERMISSIONS ");
+        mvwhline(popup, 2, 1, ACS_HLINE, getmaxx(popup) - 2);
+
+        mvwprintw(popup, 4, 3, "[1] READ    : %s", read_enabled ? "ON" : "OFF");
+        mvwprintw(popup, 6, 3, "[2] WRITE   : %s", write_enabled ? "ON" : "OFF");
+        mvwprintw(popup, 8, 3, "[3] EXECUTE : %s", execute_enabled ? "ON" : "OFF");
+
+        mvwprintw(popup, 11, 3, "[ENTER] Confirm");
+        mvwprintw(popup, 11, 25, "[Q] Cancel");
+
+        wrefresh(popup);
+
+        int key = wgetch(popup);
+        switch (key)
+        {
+            case '1':
+                read_enabled = !read_enabled;
+                break;
+
+            case '2':
+                write_enabled = !write_enabled;
+                break;
+
+            case '3':
+                execute_enabled = !execute_enabled;
+                break;
+
+            case '\n':
+            case KEY_ENTER:
+                if (read_enabled || write_enabled || execute_enabled)
+                {
+                    *flags = PTE_PRESENT;
+
+                    if (read_enabled)
+                    {
+                        *flags |= PTE_READ;
+                    }
+
+                    if (write_enabled)
+                    {
+                        *flags |= PTE_WRITE;
+                    }
+
+                    if (execute_enabled)
+                    {
+                        *flags |= PTE_EXECUTE;
+                    }
+
+                    confirmed = true;
+                    running = false;
+                }
+                break;
+
+            case 'q':
+            case 'Q':
+                running = false;
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    return confirmed;
+}
+
+
+// ******** SHOW ACCESS TYPE POPUP ********
+
+static bool show_access_type_popup(WINDOW* popup, MemoryAccessType* access_type)
+{
+    if (popup == NULL || access_type == NULL)
+    {
+        return false;
+    }
+
+    werase(popup);
+    box(popup, 0, 0);
+
+    mvwprintw(popup, 1, 18, " SELECT ACCESS TYPE ");
+    mvwhline(popup, 2, 1, ACS_HLINE, getmaxx(popup) - 2);
+
+    mvwprintw(popup, 4, 3, "[1] READ");
+    mvwprintw(popup, 6, 3, "[2] WRITE");
+    mvwprintw(popup, 8, 3, "[3] EXECUTE");
+    mvwprintw(popup, 11, 3, "[Q] Cancel");
+
+    wrefresh(popup);
+
+    int key = wgetch(popup);
+    switch (key)
+    {
+        case '1':
+            *access_type = MEMORY_ACCESS_READ;
+            return true;
+
+        case '2':
+            *access_type = MEMORY_ACCESS_WRITE;
+            return true;
+
+        case '3':
+            *access_type = MEMORY_ACCESS_EXECUTE;
+            return true;
+
+        default:
+            return false;
+    }
+}
+
+
 // ******** TRANSLATION INPUT POPUP *********
 
-static bool show_translation_popup(MMU* mmu, uint32_t* virtual_address)
+static bool show_translation_popup(MMU* mmu, uint32_t* virtual_address, MemoryAccessType* access_type)
 {
-    if (mmu == NULL || mmu->page_table_manager == NULL || virtual_address == NULL)
+    if (mmu == NULL || mmu->page_table_manager == NULL || virtual_address == NULL || access_type == NULL)
     {
         return false;
     }
@@ -415,6 +547,12 @@ static bool show_translation_popup(MMU* mmu, uint32_t* virtual_address)
             break;
     }
 
+    // Ask the user to select the type of memory access
+    if (selected)
+    {
+        selected = show_access_type_popup(popup, access_type);
+    }
+
     delwin(popup);
     touchwin(stdscr);
     refresh();
@@ -425,9 +563,9 @@ static bool show_translation_popup(MMU* mmu, uint32_t* virtual_address)
 
 // ************ SHOW MAP POPUP ************
 
-static bool show_map_popup(uint32_t* virtual_address)
+static bool show_map_popup(uint32_t* virtual_address, uint32_t* flags)
 {
-    if (virtual_address == NULL)
+    if (virtual_address == NULL || flags == NULL)
     {
         return false;
     }
@@ -448,6 +586,10 @@ static bool show_map_popup(uint32_t* virtual_address)
     keypad(popup, TRUE);
 
     bool selected = show_manual_address_popup(popup,virtual_address,"MAP VIRTUAL PAGE");
+    if (selected)
+    {
+        selected = show_page_permissions_popup(popup, flags);
+    }
 
     delwin(popup);
     touchwin(stdscr);
@@ -558,10 +700,10 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
             case 'A':
             {
                 uint32_t virtual_address;
-                if (show_map_popup(&virtual_address))
+                uint32_t flags;
+
+                if (show_map_popup(&virtual_address, &flags))
                 {
-                    uint32_t flags = PTE_PRESENT | PTE_READ | PTE_WRITE;
-                    
                     if (mmu_map_page(mmu, virtual_address, flags))
                     {
                         snprintf(message, sizeof(message), "Mapped VA 0x%08X", virtual_address);
@@ -603,32 +745,56 @@ void dashboard_run(MMU* mmu, PhysicalMemory* physical_memory, TLB* tlb)
             case 'T':
             {
                 uint32_t virtual_address;
-                if (show_translation_popup(mmu, &virtual_address))
+                MemoryAccessType access_type;
+                if (show_translation_popup(mmu, &virtual_address, &access_type))
                 {
-
-                    if (mmu_translate_info(mmu, virtual_address, &last_translation) && last_translation.success)
-                    {   
-                        snprintf(message, sizeof(message), "Successfully translated VA 0x%08X", virtual_address);
-                        event_log_add(&event_log, EVENT_TRANSLATION_SUCCESS, message);
-                        
+                    if (mmu_translate_info(mmu, virtual_address, access_type, &last_translation))
+                    {
                         has_translation = true;
 
-                        if (last_translation.tlb_hit)
+                        switch (last_translation.status)
                         {
-                            snprintf(message, sizeof(message), "TLB Hit VA 0x%08X", virtual_address);
-                            event_log_add(&event_log, EVENT_TLB_HIT, message);
+                            case MMU_TRANSLATION_SUCCESS:
+                            {
+                                snprintf(message, sizeof(message), "Successfully translated VA 0x%08X", virtual_address);
+                                event_log_add(&event_log, EVENT_TRANSLATION_SUCCESS, message);
+                                break;
+                            }
+
+                            case MMU_TRANSLATION_PAGE_FAULT:
+                            {
+                                snprintf(message, sizeof(message), "Page Fault at VA 0x%08X", virtual_address);
+                                event_log_add(&event_log, EVENT_TRANSLATION_FAILED, message);
+                                break;
+                            }
+
+                            case MMU_TRANSLATION_PROTECTION_VIOLATION:
+                            {
+                                snprintf(message, sizeof(message), "Protection Violation at VA 0x%08X", virtual_address);
+                                event_log_add(&event_log, EVENT_TRANSLATION_FAILED, message);
+                                break;
+                            }
                         }
-                        else
+
+                        if (last_translation.status == MMU_TRANSLATION_SUCCESS)
                         {
-                            snprintf(message, sizeof(message), "TLB Miss VA 0x%08X", virtual_address);
-                            event_log_add(&event_log, EVENT_TLB_MISS, message);
+                            if (last_translation.tlb_hit)
+                            {
+                                snprintf(message, sizeof(message), "TLB Hit VA 0x%08X", virtual_address);
+                                event_log_add(&event_log, EVENT_TLB_HIT, message);
+                            }
+                            else
+                            {
+                                snprintf(message, sizeof(message), "TLB Miss VA 0x%08X", virtual_address);
+                                event_log_add(&event_log, EVENT_TLB_MISS, message);
+                            }
                         }
                     }
                     else
                     {
                         has_translation = false;
 
-                        snprintf(message, sizeof(message), "Failed to translate VA 0x%08X", virtual_address);
+                        snprintf(message, sizeof(message), "Failed to process VA 0x%08X", virtual_address);
                         event_log_add(&event_log, EVENT_TRANSLATION_FAILED, message);
                     }
                 }

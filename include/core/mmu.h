@@ -53,6 +53,33 @@ typedef struct
 
 
 /**
+ * @brief Defines the type of memory access requested by the CPU.
+ */
+typedef enum
+{
+    MEMORY_ACCESS_READ,      // The CPU requests to read data from memory
+    MEMORY_ACCESS_WRITE,     // The CPU requests to write data to memory
+    MEMORY_ACCESS_EXECUTE    // The CPU requests to fetch an instruction from memory
+
+} MemoryAccessType;
+
+
+/**
+ * @brief Represents the possible outcomes of a memory access translation.
+ *
+ * Distinguishes between a successful translation, a page fault caused by a missing or non-present page, and a protection 
+ * violation caused by insufficient access permissions.
+ */
+typedef enum
+{
+    MMU_TRANSLATION_SUCCESS,               // Translation and access permissions are valid
+    MMU_TRANSLATION_PAGE_FAULT,            // The requested page is not present
+    MMU_TRANSLATION_PROTECTION_VIOLATION   // The requested access is not permitted
+
+} MMUTranslationStatus;
+
+
+/**
  * @brief Stores detailed information about a virtual-to-physical address translation for
  *        the terminal interface.
  */
@@ -63,6 +90,8 @@ typedef struct
     VirtualAddressParts address_parts; // The decoded virtual address components: page directory index, page table index, and page offset.
     uint32_t physical_frame_number;    // The physical frame number containing the translated address.
     uint32_t flags;                    // The page permissions and status flags associated with the mapping.
+    MMUTranslationStatus status;       // The status of the memory access translation.
+    MemoryAccessType access_type;      // The type of memory access requested (READ, WRITE, or EXECUTE).
     bool tlb_hit;                      // Indicates whether the translation was found in the TLB.
     bool page_table_walk;              // Indicates whether the Page Table Manager was accessed to resolve the translation.
     bool success;                      // Indicates whether the virtual-to-physical translation succeeded.
@@ -96,52 +125,49 @@ bool mmu_init(MMU* mmu, PageTableManager* page_table_manager, TLB* tlb);
  *
  * @param mmu Pointer to the MMU instance.
  * @param virtual_address Virtual address to translate.
+ * @param access_type Requested memory access type (READ, WRITE, or EXECUTE).
  * @param physical_address Output parameter receiving the translated physical address.
  * @param flags Output parameter receiving the associated PTE flags.
  *
  * @return true if the translation succeeds, false otherwise.
  */
-bool mmu_translate(MMU* mmu, uint32_t virtual_address, uint32_t* physical_address, uint32_t* flags);
+bool mmu_translate(MMU* mmu, uint32_t virtual_address, MemoryAccessType access_type, uint32_t* physical_address, uint32_t* flags);
 
 
 /**
- * @brief Translates a virtual address and provides detailed translation information.
+ * @brief Translates a virtual address and validates the requested memory access.
  *
- * Attempts to retrieve the translation from the TLB first.
+ * Retrieves the page mapping from the TLB or performs a page table walk on a TLB miss. 
+ * Successful mappings are cached in the TLB.
  *
- * If a TLB hit occurs, the physical frame number and associated flags are retrieved from the cached entry.
- *
- * If a TLB miss occurs, the Page Table Manager performs a page table walk.
- * A successful translation is then inserted into the TLB.
- *
- * The result structure records:
- * - The original virtual address and its decoded components.
- * - The resulting physical address and physical frame number.
- * - The associated PTE flags.
- * - Whether the translation was a TLB hit or required a page table walk.
- * - Whether the translation succeeded.
+ * After retrieving the physical frame number and PTE flags, the MMU checks whether the requested access is permitted.
+ * The result status indicates whether the operation succeeded, encountered a page fault, or caused a protection violation.
+ * The physical address is calculated only if access is permitted.
  *
  * Translation steps:
- * 1. Validate the MMU and result parameter.
+ * 1. Validate the MMU, access type, and result parameter.
  * 2. Initialize the result structure and decode the virtual address.
  * 3. Extract the Virtual Page Number and page offset.
  * 4. Search for the virtual page in the TLB.
- * 5. If a TLB hit occurs, retrieve the physical frame number and flags.
- * 6. If a TLB miss occurs, perform a page table walk through the Page Table Manager.
- * 7. Insert the successful translation into the TLB.
- * 8. Combine the physical frame number with the original page offset.
- * 9. Store the translation details and status in the result structure.
- *
- * If the page is not mapped, the function returns false and records
- * the failed translation attempt in the result structure.
+ * 5. On a TLB hit, retrieve the physical frame number and flags.
+ * 6. On a TLB miss, perform a page table walk through the Page Table Manager.
+ * 7. If no valid mapping exists, record a page fault.
+ * 8. Insert a successful page table translation into the TLB.
+ * 9. Check whether the requested memory access is permitted by the PTE flags.
+ * 10. If access is denied, record a protection violation.
+ * 11. If access is permitted, combine the physical frame number with
+ *     the page offset to calculate the physical address.
+ * 12. Store the final translation details and status in the result structure.
  *
  * @param mmu Pointer to the MMU instance.
  * @param virtual_address Virtual address to translate.
+ * @param access_type Requested memory access type (READ, WRITE, or EXECUTE).
  * @param result Output parameter receiving the detailed translation information.
  *
- * @return true if the translation succeeds, false otherwise.
+ * @return true if the MMU successfully processes the request and records its result, including page faults or protection violations.
+ *         false if the MMU is uninitialized or the input parameters are invalid.
  */
-bool mmu_translate_info(MMU* mmu, uint32_t virtual_address, MMUTranslationResult* result);
+bool mmu_translate_info(MMU* mmu, uint32_t virtual_address, MemoryAccessType access_type, MMUTranslationResult* result);
 
 
 /**

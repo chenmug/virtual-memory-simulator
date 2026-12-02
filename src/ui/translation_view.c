@@ -94,7 +94,7 @@ static void draw_page_table_walk(WINDOW* window, const MMUTranslationResult* res
     mvwprintw(window, 19, 6, "Page Directory Index: %u", (unsigned int)result->address_parts.page_directory_index);
     mvwprintw(window, 19, 42, "Page Table Index: %u", (unsigned int)result->address_parts.page_table_index);
 
-    if (result->success)
+    if (result->status != MMU_TRANSLATION_PAGE_FAULT)
     {
         mvwprintw(window, 19, 82, "Translation found - PFN: %u", (unsigned int)result->physical_frame_number);
     }
@@ -105,22 +105,76 @@ static void draw_page_table_walk(WINDOW* window, const MMUTranslationResult* res
 }
 
 
+// ***** DRAW MEMORY PROTECTION CHECK *****
+
+static void draw_memory_protection_check(WINDOW* window, const MMUTranslationResult* result)
+{
+    draw_panel(window, 22, 2, 8, 116, "STEP 3: MEMORY PROTECTION CHECK");
+
+    // Requested access
+    mvwprintw(window, 24, 6, "Requested Access:");
+
+    switch (result->access_type)
+    {
+        case MEMORY_ACCESS_READ:
+            mvwprintw(window, 24, 25, "READ");
+            break;
+
+        case MEMORY_ACCESS_WRITE:
+            mvwprintw(window, 24, 25, "WRITE");
+            break;
+
+        case MEMORY_ACCESS_EXECUTE:
+            mvwprintw(window, 24, 25, "EXECUTE");
+            break;
+    }
+
+    // Page fault - permissions cannot be checked
+    if (result->status == MMU_TRANSLATION_PAGE_FAULT)
+    {
+        mvwprintw(window, 26, 6, "Permission Check: NOT PERFORMED - Page not present.");
+        return;
+    }
+
+    // Page permissions
+    mvwprintw(window, 26, 6, "Page Permissions:");
+
+    mvwprintw(window, 26, 30, "READ: %s", (result->flags & PTE_READ) ? "YES" : "NO");
+    mvwprintw(window, 26, 55, "WRITE: %s", (result->flags & PTE_WRITE) ? "YES" : "NO");
+    mvwprintw(window, 26, 82, "EXECUTE: %s", (result->flags & PTE_EXECUTE) ? "YES" : "NO");
+
+    // Access result
+    wattron(window, A_BOLD);
+
+    if (result->status == MMU_TRANSLATION_SUCCESS)
+    {
+        mvwprintw(window, 28, 6, "ACCESS RESULT: ALLOWED");
+    }
+    else
+    {
+        mvwprintw(window, 28, 6, "ACCESS RESULT: DENIED - PROTECTION VIOLATION");
+    }
+
+    wattroff(window, A_BOLD);
+}
+
+
 // ********* DRAW PHYSICAL ADDRESS ********
 
 static void draw_physical_address(WINDOW* window, const MMUTranslationResult* result)
 {
-    draw_panel(window, 22, 2, 5, 116, "STEP 3: PHYSICAL ADDRESS CALCULATION");
+    draw_panel(window, 30, 2, 5, 116, "STEP 4: PHYSICAL ADDRESS CALCULATION");
 
     if (!result->success)
     {
-        mvwprintw(window, 24, 6, "Not calculated - Translation failed.");
+        mvwprintw(window, 31, 6, "Not calculated - Translation failed.");
 
         return;
     }
 
-    mvwprintw(window, 24, 6, "Physical Frame: %u", (unsigned int)result->physical_frame_number);
-    mvwprintw(window, 24, 42, "Page Offset: 0x%03X", (unsigned int)result->address_parts.page_offset);
-    mvwprintw(window, 24, 78, "Physical Address: 0x%08X", (unsigned int)result->physical_address);
+    mvwprintw(window, 32, 6, "Physical Frame: %u", (unsigned int)result->physical_frame_number);
+    mvwprintw(window, 32, 42, "Page Offset: 0x%03X", (unsigned int)result->address_parts.page_offset);
+    mvwprintw(window, 32, 78, "Physical Address: 0x%08X", (unsigned int)result->physical_address);
 }
 
 
@@ -128,19 +182,19 @@ static void draw_physical_address(WINDOW* window, const MMUTranslationResult* re
 
 static void draw_translation_result(WINDOW* window, const MMUTranslationResult* result)
 {
-    draw_panel(window, 27, 2, 3, 116, "TRANSLATION RESULT");
+    draw_panel(window, 35, 2, 4, 116, "TRANSLATION RESULT");
 
     wattron(window, A_BOLD);
 
     if (result->success)
     {
-        mvwprintw(window, 28, 6,"SUCCESS");
-        mvwprintw(window, 28, 55, "VA: 0x%08X", (unsigned int)result->virtual_address);
-        mvwprintw(window, 28, 88, "PA: 0x%08X", (unsigned int)result->physical_address);
+        mvwprintw(window, 37, 6,"SUCCESS");
+        mvwprintw(window, 37, 55, "VA: 0x%08X", (unsigned int)result->virtual_address);
+        mvwprintw(window, 37, 88, "PA: 0x%08X", (unsigned int)result->physical_address);
     }
     else
     {
-        mvwprintw(window, 28, 6, "FAILURE - Virtual address translation failed.");
+        mvwprintw(window, 37, 6, "FAILURE - Virtual address translation failed.");
     }
 
     wattroff(window, A_BOLD);
@@ -183,6 +237,7 @@ static void draw_translation_view(WINDOW* window, const MMUTranslationResult* re
     draw_address_decomposition(window, result);
     draw_tlb_lookup(window, result);
     draw_page_table_walk(window, result);
+    draw_memory_protection_check(window, result);
     draw_physical_address(window, result);
     draw_translation_result(window, result);
     mvwprintw(window, getmaxy(window) - 2, 2, "Q: Close");
@@ -195,7 +250,7 @@ static void draw_translation_view(WINDOW* window, const MMUTranslationResult* re
 
 void translation_view_show(const MMUTranslationResult* result)
 {
-    const int height = 34;
+    const int height = 42;
     const int width = 120;
 
     if (LINES < height || COLS < width)

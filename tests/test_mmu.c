@@ -109,11 +109,13 @@ void test_mmu_translate_info_tlb_hit(void)
 
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
     TEST_ASSERT_TRUE(tlb_insert(&tlb, 5u, expected_pfn, expected_flags));
-    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, &result));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_READ, &result));
 
     TEST_ASSERT_TRUE(result.success);
     TEST_ASSERT_TRUE(result.tlb_hit);
     TEST_ASSERT_FALSE(result.page_table_walk);
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_SUCCESS, result.status);
+    TEST_ASSERT_EQUAL(MEMORY_ACCESS_READ, result.access_type);
 
     TEST_ASSERT_EQUAL_UINT32(virtual_address, result.virtual_address);
     TEST_ASSERT_EQUAL_UINT32(expected_physical_address, result.physical_address);
@@ -136,11 +138,13 @@ void test_mmu_translate_info_tlb_miss(void)
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
     TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, expected_flags));
 
-    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, &result));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_READ, &result));
 
     TEST_ASSERT_TRUE(result.success);
     TEST_ASSERT_FALSE(result.tlb_hit);
     TEST_ASSERT_TRUE(result.page_table_walk);
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_SUCCESS, result.status);
+    TEST_ASSERT_EQUAL(MEMORY_ACCESS_READ, result.access_type);
 
     TEST_ASSERT_EQUAL_UINT32(virtual_address, result.virtual_address);
     TEST_ASSERT_EQUAL_UINT32(expected_flags, result.flags);
@@ -170,10 +174,12 @@ void test_mmu_translate_info_unmapped_page(void)
     result.page_table_walk = false;
     result.success = true;
 
-    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, &result));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_READ, &result));
     TEST_ASSERT_FALSE(result.success);
     TEST_ASSERT_FALSE(result.tlb_hit);
     TEST_ASSERT_TRUE(result.page_table_walk);
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_PAGE_FAULT, result.status);
+    TEST_ASSERT_EQUAL(MEMORY_ACCESS_READ, result.access_type);
 
     TEST_ASSERT_EQUAL_UINT32(virtual_address, result.virtual_address);
     TEST_ASSERT_EQUAL_UINT32(0u, result.physical_address);
@@ -187,7 +193,7 @@ void test_mmu_translate_info_with_null_result(void)
     uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
 
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
-    TEST_ASSERT_FALSE(mmu_translate_info(&mmu, virtual_address, NULL));
+    TEST_ASSERT_FALSE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_READ, NULL));
 }
 
 
@@ -196,7 +202,115 @@ void test_mmu_translate_info_before_init(void)
     uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
     MMUTranslationResult result = {0};
 
-    TEST_ASSERT_FALSE(mmu_translate_info(&mmu, virtual_address, &result));
+    TEST_ASSERT_FALSE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_READ, &result));
+}
+
+
+void test_mmu_translate_info_allowed_access_types(void)
+{
+    uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
+    MMUTranslationResult result;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+
+    // READ permission
+    TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, PTE_PRESENT | PTE_READ));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_READ, &result));
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_SUCCESS, result.status);
+    TEST_ASSERT_TRUE(result.success);
+
+    // WRITE permission
+    virtual_address += PAGE_SIZE;
+
+    TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, PTE_PRESENT | PTE_WRITE));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_WRITE, &result));
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_SUCCESS, result.status);
+    TEST_ASSERT_TRUE(result.success);
+
+    // EXECUTE permission
+    virtual_address += PAGE_SIZE;
+
+    TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, PTE_PRESENT | PTE_EXECUTE));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_EXECUTE, &result));
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_SUCCESS, result.status);
+    TEST_ASSERT_TRUE(result.success);
+}
+
+
+void test_mmu_translate_info_protection_violation(void)
+{
+    uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
+    MMUTranslationResult result;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+
+    // READ-only page: WRITE should be denied.
+    TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, PTE_PRESENT | PTE_READ));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_WRITE, &result));
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_PROTECTION_VIOLATION, result.status);
+    TEST_ASSERT_FALSE(result.success);
+    TEST_ASSERT_EQUAL(MEMORY_ACCESS_WRITE, result.access_type);
+    
+    // WRITE-only page: READ should be denied.
+    virtual_address += PAGE_SIZE;
+
+    TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, PTE_PRESENT | PTE_WRITE));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_READ, &result));
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_PROTECTION_VIOLATION, result.status);
+    TEST_ASSERT_FALSE(result.success);
+    TEST_ASSERT_EQUAL(MEMORY_ACCESS_READ, result.access_type);
+
+    // READ-only page: EXECUTE should be denied.
+    virtual_address += PAGE_SIZE;
+
+    TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, PTE_PRESENT | PTE_READ));
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_EXECUTE, &result));
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_PROTECTION_VIOLATION, result.status);
+    TEST_ASSERT_FALSE(result.success);
+    TEST_ASSERT_EQUAL(MEMORY_ACCESS_EXECUTE, result.access_type);
+}
+
+
+void test_mmu_translate_info_protection_violation_tlb_hit(void)
+{
+    uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
+    MMUTranslationResult result;
+    TLBStats stats;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+
+    // Map a READ-only page
+    TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, PTE_PRESENT | PTE_READ));
+
+    // First attempt: TLB Miss + Page Table Walk
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_WRITE, &result));
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_PROTECTION_VIOLATION, result.status);
+    TEST_ASSERT_EQUAL(MEMORY_ACCESS_WRITE, result.access_type);
+    TEST_ASSERT_FALSE(result.success);
+    TEST_ASSERT_FALSE(result.tlb_hit);
+    TEST_ASSERT_TRUE(result.page_table_walk);
+
+    // Second attempt: TLB Hit, but access should still be denied
+    TEST_ASSERT_TRUE(mmu_translate_info(&mmu, virtual_address, MEMORY_ACCESS_WRITE, &result));
+    TEST_ASSERT_EQUAL(MMU_TRANSLATION_PROTECTION_VIOLATION, result.status);
+    TEST_ASSERT_EQUAL(MEMORY_ACCESS_WRITE, result.access_type);
+    TEST_ASSERT_FALSE(result.success);
+    TEST_ASSERT_TRUE(result.tlb_hit);
+    TEST_ASSERT_FALSE(result.page_table_walk);
+
+    TEST_ASSERT_TRUE(tlb_get_stats(&tlb, &stats));
+    TEST_ASSERT_EQUAL_UINT64(1u, stats.hits);
+    TEST_ASSERT_EQUAL_UINT64(1u, stats.misses);
+}
+
+
+void test_mmu_translate_info_invalid_access_type(void)
+{
+    uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
+    MMUTranslationResult result;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+    TEST_ASSERT_FALSE(mmu_translate_info(&mmu, virtual_address, (MemoryAccessType)99, &result));
 }
 
 
@@ -213,7 +327,7 @@ void test_mmu_translate_tlb_hit(void)
 
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
     TEST_ASSERT_TRUE(tlb_insert(&tlb, 5u, 12u, expected_flags));
-    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, &physical_address, &flags));
+    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_READ, &physical_address, &flags));
 
     TEST_ASSERT_EQUAL_UINT32(expected_physical_address, physical_address);
     TEST_ASSERT_EQUAL_UINT32(expected_flags, flags);
@@ -236,11 +350,11 @@ void test_mmu_translate_tlb_miss(void)
 
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
 
-    // Create a page mapping.
+    // Create a page mapping
     TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, expected_flags));
 
-    // First translation: TLB Miss, followed by a page table walk.
-    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, &physical_address, &flags));
+    // First translation: TLB Miss, followed by a page table walk
+    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_READ, &physical_address, &flags));
 
     TEST_ASSERT_EQUAL_UINT32(virtual_address & BIT_MASK(PAGE_OFFSET_BITS), physical_address & BIT_MASK(PAGE_OFFSET_BITS));
     TEST_ASSERT_EQUAL_UINT32(expected_flags, flags);
@@ -249,11 +363,11 @@ void test_mmu_translate_tlb_miss(void)
     TEST_ASSERT_EQUAL_UINT64(0u, stats.hits);
     TEST_ASSERT_EQUAL_UINT64(1u, stats.misses);
 
-    // Second translation: should be a TLB Hit.
+    // Second translation: should be a TLB Hit
     physical_address = 0;
     flags = 0;
 
-    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, &physical_address, &flags));
+    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_READ, &physical_address, &flags));
     TEST_ASSERT_EQUAL_UINT32(expected_flags, flags);
     TEST_ASSERT_TRUE(tlb_get_stats(&tlb, &stats));
     TEST_ASSERT_EQUAL_UINT64(1u, stats.hits);
@@ -268,7 +382,7 @@ void test_mmu_translate_unmapped_page(void)
     uint32_t flags = 0;
 
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
-    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address,&physical_address, &flags));
+    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_READ, &physical_address, &flags));
 }
 
 
@@ -278,7 +392,7 @@ void test_mmu_translate_with_null_physical_address(void)
     uint32_t flags = 0;
 
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
-    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, NULL, &flags));
+    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_READ, NULL, &flags));
 }
 
 
@@ -288,7 +402,7 @@ void test_mmu_translate_with_null_flags(void)
     uint32_t physical_address = 0;
 
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
-    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, &physical_address, NULL));
+    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_READ, &physical_address, NULL));
 }
 
 
@@ -298,7 +412,40 @@ void test_mmu_translate_before_init(void)
     uint32_t physical_address = 0;
     uint32_t flags = 0;
 
-    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, &physical_address, &flags));
+    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_READ, &physical_address, &flags));
+}
+
+
+void test_mmu_translate_protection_violation(void)
+{
+    uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
+    uint32_t physical_address = 0xAAAAAAAAu;
+    uint32_t flags = 0xBBBBBBBBu;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+
+    // Map a READ-only page
+    TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, PTE_PRESENT | PTE_READ));
+
+    // Attempt a WRITE access, which should be denied
+    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_WRITE, &physical_address, &flags));
+
+    // Output parameters should remain unchanged
+    TEST_ASSERT_EQUAL_UINT32(0xAAAAAAAAu, physical_address);
+    TEST_ASSERT_EQUAL_UINT32(0xBBBBBBBBu, flags);
+}
+
+
+void test_mmu_translate_invalid_access_type(void)
+{
+    uint32_t virtual_address = 5u << PAGE_OFFSET_BITS;
+    uint32_t physical_address = 0xAAAAAAAAu;
+    uint32_t flags = 0xBBBBBBBBu;
+
+    TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
+    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, (MemoryAccessType)99, &physical_address, &flags));
+    TEST_ASSERT_EQUAL_UINT32(0xAAAAAAAAu, physical_address);
+    TEST_ASSERT_EQUAL_UINT32(0xBBBBBBBBu, flags);
 }
 
 
@@ -314,7 +461,7 @@ void test_mmu_map_page_success(void)
     uint32_t physical_address = 0;
     uint32_t translated_flags = 0;
 
-    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, &physical_address, &translated_flags));
+    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_READ, &physical_address, &translated_flags));
     TEST_ASSERT_EQUAL_UINT32(flags, translated_flags);
 }
 
@@ -367,7 +514,7 @@ void test_mmu_unmap_page_success(void)
     TEST_ASSERT_TRUE(mmu_init(&mmu, &page_table_manager, &tlb));
     TEST_ASSERT_TRUE(mmu_map_page(&mmu, virtual_address, flags));
     TEST_ASSERT_TRUE(mmu_unmap_page(&mmu, virtual_address));
-    TEST_ASSERT_TRUE(mmu_translate(&mmu, virtual_address, &physical_address, &translated_flags));
+    TEST_ASSERT_FALSE(mmu_translate(&mmu, virtual_address, MEMORY_ACCESS_READ, &physical_address, &translated_flags));
 }
 
 
@@ -452,6 +599,10 @@ int main(void)
     RUN_TEST(test_mmu_translate_info_unmapped_page);
     RUN_TEST(test_mmu_translate_info_with_null_result);
     RUN_TEST(test_mmu_translate_info_before_init);
+    RUN_TEST(test_mmu_translate_info_allowed_access_types);
+    RUN_TEST(test_mmu_translate_info_protection_violation);
+    RUN_TEST(test_mmu_translate_info_protection_violation_tlb_hit);
+    RUN_TEST(test_mmu_translate_info_invalid_access_type);
 
     RUN_TEST(test_mmu_translate_tlb_hit);
     RUN_TEST(test_mmu_translate_tlb_miss);
@@ -459,6 +610,8 @@ int main(void)
     RUN_TEST(test_mmu_translate_with_null_physical_address);
     RUN_TEST(test_mmu_translate_with_null_flags);
     RUN_TEST(test_mmu_translate_before_init);
+    RUN_TEST(test_mmu_translate_protection_violation);
+    RUN_TEST(test_mmu_translate_invalid_access_type);
 
     RUN_TEST(test_mmu_map_page_success);
     RUN_TEST(test_mmu_map_page_already_mapped);
