@@ -77,6 +77,19 @@ MMU_TEST_SOURCES = tests/test_mmu.c \
                    $(UNITY_DIR)/unity.c
 
 
+PAGE_FAULT_HANDLER_TEST_SOURCES = tests/test_page_fault_handler.c \
+				   src/core/page_fault_handler.c \
+                   src/core/mmu.c \
+				   src/core/tlb.c \
+                   src/core/page_table_manager.c \
+                   src/core/page_directory.c \
+                   src/core/page_table.c \
+                   src/core/page_table_entry.c \
+                   src/core/virtual_address.c \
+                   src/core/physical_memory.c \
+                   $(UNITY_DIR)/unity.c
+
+
 
 # Test executables
 PHYSICAL_MEMORY_TEST = $(BUILD_DIR)/test_physical_memory
@@ -87,6 +100,7 @@ PAGE_DIRECTORY_TEST = $(BUILD_DIR)/test_page_directory
 PAGE_TABLE_MANAGER_TEST = $(BUILD_DIR)/test_page_table_manager
 TLB_TEST = $(BUILD_DIR)/test_tlb
 MMU_TEST = $(BUILD_DIR)/test_mmu
+PAGE_FAULT_HANDLER_TEST = $(BUILD_DIR)/test_page_fault_handler
 
 
 # All test executables
@@ -97,7 +111,8 @@ TEST_EXECUTABLES = $(PHYSICAL_MEMORY_TEST) \
 				   $(PAGE_DIRECTORY_TEST) \
 				   $(PAGE_TABLE_MANAGER_TEST) \
 				   $(TLB_TEST) \
-				   $(MMU_TEST)
+				   $(MMU_TEST) \
+				   $(PAGE_FAULT_HANDLER_TEST)
 
 
 # Build directory
@@ -153,6 +168,12 @@ $(MMU_TEST): $(MMU_TEST_SOURCES) | $(BUILD_DIR)
 	@$(CC) $(CFLAGS) -I$(INCLUDE_DIR) -I$(UNITY_DIR) $(MMU_TEST_SOURCES) -o $@
 
 
+# Build PageFaultHandler tests
+$(PAGE_FAULT_HANDLER_TEST): $(PAGE_FAULT_HANDLER_TEST_SOURCES) | $(BUILD_DIR)
+	@echo "BUILDING PAGE FAULT HANDLER TESTS..."
+	@$(CC) $(CFLAGS) -I$(INCLUDE_DIR) -I$(UNITY_DIR) $(PAGE_FAULT_HANDLER_TEST_SOURCES) -o $@
+
+
 # Build Virtual Memory Simulator
 $(SIMULATOR): $(SIMULATOR_SOURCES) | $(BUILD_DIR)
 	@echo "BUILDING VIRTUAL MEMORY SIMULATOR..."
@@ -174,6 +195,7 @@ test: $(TEST_EXECUTABLES)
 	@./$(PAGE_TABLE_MANAGER_TEST)
 	@./$(TLB_TEST)
 	@./$(MMU_TEST)
+	@./$(PAGE_FAULT_HANDLER_TEST)
 
 
 # Build and run all tests with sanitizers
@@ -188,6 +210,7 @@ sanitize: clean $(TEST_EXECUTABLES)
 	@./$(PAGE_TABLE_MANAGER_TEST)
 	@./$(TLB_TEST)
 	@./$(MMU_TEST)
+	@./$(PAGE_FAULT_HANDLER_TEST)
 
 
 # Build simulator

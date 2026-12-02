@@ -167,7 +167,7 @@ static void draw_physical_address(WINDOW* window, const MMUTranslationResult* re
 
     if (!result->success)
     {
-        mvwprintw(window, 31, 6, "Not calculated - Translation failed.");
+        mvwprintw(window, 32, 6, "Not calculated - Translation failed.");
 
         return;
     }
