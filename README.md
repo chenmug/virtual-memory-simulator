@@ -8,13 +8,15 @@ The project focuses on low-level systems programming, explicit memory representa
 
 **Current Progress:** Physical Memory Manager, Virtual Address Decoder, Page Table Entry, Page Table, Page Directory, Page Table Manager, Translation Lookaside Buffer (TLB), and Memory Management Unit (MMU) implemented, each with an independent unit test suite.
 
-A modular ncurses-based terminal dashboard is also implemented, featuring system statistics, physical memory visualization, TLB statistics, translation details, interactive controls for mapping, unmapping, and translating virtual addresses, and a step-by-step visualization of the translation process. Timestamped event logging is integrated with simulator operations, recording mapping, unmapping, translation, and TLB events.
+The MMU supports virtual-to-physical address translation, TLB caching, and memory access permission validation, including READ, WRITE, and EXECUTE access types and protection violation detection.
+
+A modular ncurses-based terminal dashboard is also implemented, featuring system statistics, physical memory visualization, TLB statistics, translation details, interactive controls for mapping, unmapping, and translating virtual addresses, and a step-by-step visualization of the translation process, including memory protection checks. Timestamped event logging is integrated with simulator operations, recording mapping, unmapping, translation, and TLB events.
 
 ## Project Overview
 
 This project aims to simulate a virtual memory subsystem, including the translation of virtual addresses into physical addresses and the management of simulated physical memory.
 
-The simulator models the main stages of a virtual memory translation pipeline, including hierarchical page tables, Translation Lookaside Buffer (TLB) caching, Memory Management Unit (MMU) address translation, and physical frame allocation.
+The simulator models the main stages of a virtual memory translation pipeline, including hierarchical page tables, Translation Lookaside Buffer (TLB) caching, Memory Management Unit (MMU) address translation, memory access permission validation, and physical frame allocation.
 
 The implementation emphasizes understanding and applying low-level programming concepts in C, including bit-level data representation, pointers, dynamic memory allocation, memory ownership, and modular system design.
 
@@ -34,19 +36,19 @@ The implementation emphasizes understanding and applying low-level programming c
 - **Translation Lookaside Buffer (TLB)** – Fixed-capacity translation cache mapping virtual page numbers to physical frame numbers, using an LRU-based replacement policy.
 - **TLB Statistics and Management** – Hit/miss tracking, entry invalidation, cache clearing, and statistics reset.
 - **Memory Management Unit (MMU)** – Coordinates virtual-to-physical address translation by checking the TLB first and performing a page table walk on TLB misses.
-- **Detailed Translation Tracking** – Provides detailed information about virtual-to-physical translations, including decoded address components, physical frame information, TLB hit/miss status, and page table walk tracking.
+- **Memory Access Protection** – Validates READ, WRITE, and EXECUTE permissions during translation and detects protection violations when an access is not permitted.
+- **Detailed Translation Tracking** – Provides detailed information about virtual-to-physical translations, including decoded address components, physical frame information, requested access type, permission flags, translation status, TLB hit/miss status, and page table walk tracking.
 - **TLB Integration and Coherence** – Integrates TLB lookups with page table translation and invalidates cached translations after successful page mapping and unmapping operations.
 - **Terminal Dashboard** – Modular ncurses-based terminal interface with dedicated panels for system statistics, TLB statistics, physical memory visualization, translation details, and event log display.
 - **Interactive Dashboard Controls** – Keyboard-driven controls for mapping, unmapping, and translating virtual addresses, including selection from existing mappings and manual address entry.
 - **Runtime Dashboard Updates** – Dashboard panels refresh dynamically to reflect changes in memory mappings, TLB statistics, translation results, and event log entries.
 - **Event Logging Integration** – Timestamped circular event log integrated with dashboard operations, recording successful and failed mapping, unmapping, and translation attempts, as well as TLB hits and misses.
-- **Step-by-Step Translation View** – Interactive visualization of the virtual-to-physical address translation process, including address decomposition, TLB lookup, page table walks, and physical address generation.
+- **Step-by-Step Translation View** – Interactive visualization of the virtual-to-physical address translation process, including address decomposition, TLB lookup, page table walks, memory protection checks, and physical address generation.
 - **Unit Testing** – Independent unit test suites implemented using the Unity testing framework.
 - **Runtime Safety Checks** – Support for AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ### Planned Features
 
-- **Memory Protection** – Enforce read, write, and execute permissions during memory access.
 - **Page Fault Handling** – Detect and handle non-resident pages, including demand paging and simulated page loading.
 - **Multiple Address Spaces** – Isolated virtual address spaces with independent page tables.
 - **Page Replacement Algorithms** – FIFO and LRU page replacement policies.
@@ -67,11 +69,11 @@ The simulator is designed as a set of independent components with clearly define
 | Page Table Manager | Coordinates page mapping and unmapping, physical frame allocation and release, and page table management. | Implemented |
 | Physical Memory Manager | Manages simulated physical memory and physical frame allocation. | Implemented |
 | TLB | Caches recent virtual page to physical frame translations using an LRU replacement policy. Tracks hits and misses. | Implemented |
-| MMU | Coordinates address translation through TLB lookups, page table walks on TLB misses, and physical address generation. Maintains TLB consistency by invalidating cached translations after mapping changes. | Implemented |
+| MMU | Coordinates address translation through TLB lookups, page table walks on TLB misses, permission validation, and physical address generation. Maintains TLB consistency by invalidating cached translations after mapping changes. | Implemented |
+| Memory Access Protection | Validates READ, WRITE, and EXECUTE permissions and reports protection violations when requested access is not allowed. | Implemented |
 | Terminal UI Infrastructure | Provides modular ncurses windows and panels for system statistics, TLB statistics, physical memory visualization, translation details, and event log display. | Implemented |
 | Dashboard Interaction Layer | Handles keyboard input, mapping, unmapping, address translation, dashboard updates, and event logging. | Implemented |
-| Step-by-Step Translation View | Visualizes the stages of virtual-to-physical address translation, including address decomposition, TLB lookup, page table walks, and physical address generation. | Implemented |
-| Memory Access Validation | Validates access permissions and detects protection violations. | Planned |
+| Step-by-Step Translation View | Visualizes address decomposition, TLB lookup, page table walks, memory protection checks, and physical address generation. | Implemented |
 | Page Fault Handler | Handles non-resident pages, demand paging, and page loading operations. | Planned |
 | Page Replacement Manager | Implements page replacement policies such as FIFO and LRU. | Planned |
 | Backing Store | Simulates storage for non-resident pages. | Planned |
@@ -188,7 +190,7 @@ The initial architecture provides a foundation for future extensions and additio
 10. **Terminal UI Infrastructure and Physical Memory Visualization** – Implemented.
 11. **Interactive Dashboard, Simulator Integration, and Event Logging** – Implemented.
 12. **Step-by-Step Translation Visualization** – Implemented.
-13. Memory Access Validation and Protection.
+13. **Memory Access Validation and Protection** – Implemented.
 14. Page Fault Handling and Demand Paging.
 15. Multiple Address Spaces.
 16. Page Replacement Algorithms (FIFO and LRU).
